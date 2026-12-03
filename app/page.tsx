@@ -32,17 +32,22 @@ async function getHomepageSettings(): Promise<Record<string, string>> {
   }
 }
 
-export default async function HomePage({ searchParams }: { searchParams?: { category?: string } }) {
+export default async function HomePage() {
   const [products, customImages] = await Promise.all([
     getProducts(),
     getHomepageSettings()
   ]);
-  
+
+  const newestProducts = products
+    .filter((p) => (p.stock ?? 1) > 0 && p.images && p.images.length > 0)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 4);
+
   return (
     <>
-      <HomeHero productCount={products.length} products={products} customImages={customImages} />
+      <HomeHero productCount={products.length} products={newestProducts} customImages={customImages} />
       <ReviewsSection />
-      <HomeShop products={products} defaultCategory={searchParams?.category} />
+      <HomeShop products={products} />
     </>
   );
 }

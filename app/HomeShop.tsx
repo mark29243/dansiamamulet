@@ -20,11 +20,13 @@ export default function HomeShop({
   defaultCategory,
   currentSlug,
   virtueInfo,
+  preFilteredByVirtue = false,
 }: {
   products: Product[];
   defaultCategory?: string;
   currentSlug?: string;
   virtueInfo?: VirtueInfo;
+  preFilteredByVirtue?: boolean;
 }) {
   const { lang } = useLang();
   const { rates } = useCurrency();
@@ -76,6 +78,13 @@ export default function HomeShop({
   const [selectedCats, setSelectedCats] = useState<string[]>(defaultCategory ? [defaultCategory] : []);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, Infinity]);
 
+  // Read optional ?category=... on client so / and /shop remain static ISR-cached
+  useEffect(() => {
+    if (defaultCategory || virtueInfo || typeof window === 'undefined') return;
+    const cat = new URLSearchParams(window.location.search).get('category');
+    if (cat) setSelectedCats([cat]);
+  }, [defaultCategory, virtueInfo]);
+
   // Reset price range when language changes to prevent currency mismatch
   useEffect(() => {
     setPriceRange([0, Infinity]);
@@ -113,7 +122,7 @@ export default function HomeShop({
     // Use API search results when searching, otherwise full product list
     let r = search.trim() ? (searchResults ?? []) : [...products];
 
-    if (virtueInfo) {
+    if (virtueInfo && (!preFilteredByVirtue || search.trim())) {
       r = filterProductsByVirtue(r, virtueInfo.slug);
     }
 
@@ -132,7 +141,7 @@ export default function HomeShop({
     else if (sort === 'name') r.sort((a, b) => a.name.localeCompare(b.name));
     else if (sort === 'newest') r.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return r;
-  }, [products, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, currencyRate]);
+  }, [products, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, currencyRate]);
 
   useEffect(() => { setPage(1); }, [search, filter, selectedCats, priceRange, sort, virtueInfo]);
 

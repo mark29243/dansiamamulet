@@ -116,7 +116,7 @@ ${itemsXml.join('\n')}
       status: 200,
       headers: {
         'Content-Type': 'application/rss+xml; charset=utf-8',
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=600',
+        'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=3600',
       },
     });
   } catch (err) {

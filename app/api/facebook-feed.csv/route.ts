@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
@@ -9,18 +9,14 @@ function escapeCsv(str: string | number | null | undefined): string {
   return `"${escaped}"`;
 }
 
-export async function GET(req: Request) {
-  const supabase = createClient();
-  
-  // Determine base URL dynamically
-  const host = req.headers.get('host') || 'dansiam-amulets.com';
-  const protocol = host.includes('localhost') ? 'http' : 'https';
-  const baseUrl = `${protocol}://${host}`;
+export async function GET() {
+  const supabase = createPublicClient();
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com').replace(/\/+$/, '');
 
   // Fetch only published products that are in stock
   const { data: products, error } = await supabase
     .from('products')
-    .select('id, legacy_id, slug, name, name_th, description, description_th, price, sale_price, stock, images')
+    .select('id, legacy_id, slug, name, name_th, short, description, description_th, price, sale_price, stock, images')
     .eq('published', true)
     .gt('stock', 0);
 
@@ -48,7 +44,7 @@ export async function GET(req: Request) {
   for (const product of products || []) {
     const id = product.legacy_id || product.id;
     const title = product.name_th || product.name;
-    const desc = product.description_th || product.description || title;
+    const desc = product.description_th || product.short || product.description || title;
     
     // Facebook expects price format: "100.00 THB"
     // Use sale_price if it exists, otherwise use regular price
@@ -64,7 +60,7 @@ export async function GET(req: Request) {
     const row = [
       escapeCsv(id),
       escapeCsv(title.substring(0, 150)), // Max 150 chars
-      escapeCsv(desc.substring(0, 5000)), // Max 5000 chars
+      escapeCsv(desc.substring(0, 500)),
       'in stock',
       'new',
       escapeCsv(priceStr),
@@ -85,8 +81,8 @@ export async function GET(req: Request) {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="facebook_catalog.csv"',
-      // Cache for 1 hour to prevent DB spam from Facebook bots
-      'Cache-Control': 's-maxage=3600, stale-while-revalidate'
+      // Cache for 12 hours on Vercel Edge CDN to minimize Fast Origin Transfer
+      'Cache-Control': 'public, s-maxage=43200, stale-while-revalidate=3600'
     }
   });
 }

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/server';
+
+export const revalidate = 86400;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
@@ -28,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const supabase = createClient();
+    const supabase = createPublicClient();
     const [{ data: products }, { data: blogs }] = await Promise.all([
       supabase.from('products').select('slug, updated_at').eq('published', true),
       supabase.from('blog_posts').select('slug, updated_at').eq('published', true),

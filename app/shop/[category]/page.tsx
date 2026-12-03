@@ -260,6 +260,17 @@ export default async function CategoryPage({ params }: { params: { category: str
   const titleName = isVirtue ? virtue!.en : meta!.en;
   const descText = isVirtue ? virtue!.desc_en : meta!.desc_en;
 
+  const stripDescriptions = (list: Product[]): Product[] =>
+    list.map(({ description: _d, description_th: _dt, ...rest }) => ({
+      ...rest,
+      description: null,
+      description_th: null,
+    }));
+
+  const clientProducts = isVirtue
+    ? stripDescriptions(products)
+    : stripDescriptions(allProducts);
+
   const itemListJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -296,10 +307,11 @@ export default async function CategoryPage({ params }: { params: { category: str
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
       />
       <HomeShop
-        products={allProducts}
+        products={clientProducts}
         defaultCategory={isVirtue ? undefined : (catTh ?? undefined)}
         currentSlug={slug}
         virtueInfo={virtue ?? undefined}
+        preFilteredByVirtue={isVirtue}
       />
     </>
   );

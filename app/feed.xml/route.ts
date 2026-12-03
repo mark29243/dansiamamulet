@@ -1,6 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/server';
 
-export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 function escapeXml(str: string): string {
@@ -14,11 +13,11 @@ function escapeXml(str: string): string {
 
 export async function GET() {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
-  const supabase = createClient();
+  const supabase = createPublicClient();
 
   const { data: products } = await supabase
     .from('products')
-    .select('id, name, name_th, slug, price, sale_price, stock, category, description, images')
+    .select('id, name, name_th, slug, price, sale_price, stock, category, short, description, images')
     .eq('published', true)
     .gt('stock', 0)
     .order('id', { ascending: true });
@@ -29,7 +28,7 @@ export async function GET() {
     const effectivePrice = (p.sale_price && p.sale_price < p.price) ? p.sale_price : p.price;
     const priceStr = (effectivePrice / 100).toFixed(2) + ' THB';
     const name = p.name_th || p.name;
-    const desc = p.description || name;
+    const desc = (p.short || p.description || name).slice(0, 350);
     const descFinal = escapeXml(desc.length > 0 ? desc : name);
     const titleFinal = escapeXml(name);
     const category = escapeXml(p.category || 'เครื่องราง');
@@ -62,7 +61,7 @@ ${items.join('\n')}
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'public, s-maxage=43200, stale-while-revalidate=3600',
     },
   });
 }

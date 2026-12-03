@@ -30,7 +30,7 @@ async function getProducts(): Promise<Product[]> {
   return (data ?? []) as Product[];
 }
 
-export default async function ShopPage({ searchParams }: { searchParams?: { category?: string } }) {
+export default async function ShopPage() {
   const products = await getProducts();
-  return <HomeShop products={products} defaultCategory={searchParams?.category} />;
+  return <HomeShop products={products} />;
 }

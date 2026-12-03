@@ -55,7 +55,7 @@ export async function GET(request) {
     return new NextResponse(arrayBuffer, {
       headers: {
         'Content-Type': contentType || 'image/webp',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
       },
     });
   } catch (error) {

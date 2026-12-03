@@ -16,7 +16,7 @@ export async function GET() {
 
     const items = products.map((p) => {
       const title = buildBilingualTitle(p.name, p.name_th, 150);
-      const description = buildProductDescription(p, 4500);
+      const description = buildProductDescription(p, 600);
       const link = `${SITE_URL}/product/${encodeURIComponent(p.slug)}`;
       const primaryImage = p.images[0];
       const additionalImages = p.images
@@ -61,7 +61,7 @@ ${items.join('\n')}
       status: 200,
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=600',
+        'Cache-Control': 'public, s-maxage=43200, stale-while-revalidate=3600',
       },
     });
   } catch (err) {
