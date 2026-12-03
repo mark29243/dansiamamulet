@@ -190,6 +190,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="p:domain_verify" content="98519bd8696bc63ce94c1fb6dbf2e73b" />
       </head>
       <body>
         <script
