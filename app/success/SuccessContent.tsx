@@ -8,6 +8,7 @@ import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';
 import { formatPrice } from '@/lib/utils';
 import { IcoCheck, IcoMail } from '@/components/icons';
+import { trackPurchase } from '@/lib/gtm';
 
 function SuccessInner() {
   const sp = useSearchParams();
@@ -41,6 +42,12 @@ function SuccessInner() {
     };
     tryFetch();
   }, [sessionId, clear]);
+
+  useEffect(() => {
+    if (order?.id) {
+      trackPurchase(order);
+    }
+  }, [order]);
 
   return (
     <div className="container animate-fade-in" style={{ padding: '60px 24px 80px', maxWidth: 640, textAlign: 'center' }}>

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
 import type { CartItem } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
+import { trackAddToCart } from '@/lib/gtm';
 
 type CartCtx = {
   items: CartItem[];
@@ -145,6 +146,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, hydrated]);
 
   const add = useCallback((item: CartItem) => {
+    trackAddToCart(item);
     setItems((prev) => {
       const existing = prev.find((i) => i.product_id === item.product_id);
       if (existing) {

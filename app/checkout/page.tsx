@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCart } from '@/components/CartProvider';
@@ -11,6 +11,7 @@ import { formatPrice } from '@/lib/utils';
 import type { ShippingOption, CarrierCode } from '@/lib/shipping';
 import { isRemotePostal } from '@/lib/shipping';
 import { IcoLock, IcoWarning } from '@/components/icons';
+import { trackBeginCheckout } from '@/lib/gtm';
 
 const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 domestic only
 
@@ -73,11 +74,20 @@ export default function CheckoutPage() {
     if (hydrated && items.length === 0) router.replace('/cart');
   }, [hydrated, items.length, router]);
 
+  const checkoutTrackedRef = useRef(false);
+
   useEffect(() => {
     if (mounted && form.country) {
       fetchRates(form.country, totalQty);
     }
   }, [form.country, totalQty, mounted, fetchRates]);
+
+  useEffect(() => {
+    if (mounted && hydrated && items.length > 0 && !checkoutTrackedRef.current) {
+      checkoutTrackedRef.current = true;
+      trackBeginCheckout(items, subtotal);
+    }
+  }, [mounted, hydrated, items, subtotal]);
 
   if (!mounted || !hydrated || items.length === 0) return null;
 

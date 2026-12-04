@@ -15,6 +15,7 @@ import { IcoSearch, IcoCheck, IcoWarning, IcoCart, IcoShieldCheck, IcoGlobe } fr
 import WishlistButton from '@/components/WishlistButton';
 import RecentlyViewedRow from '@/components/RecentlyViewedRow';
 import { useRecentlyViewed } from '@/components/RecentlyViewedProvider';
+import { trackViewItem } from '@/lib/gtm';
 
 export default function ProductDetail({ product: p, related = [] }: { product: Product; related?: Product[] }) {
   const { lang } = useLang();
@@ -29,8 +30,16 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const zoomTouchStartX = useRef<number | null>(null);
 
-  // Track this product in recently viewed history
-  useEffect(() => { addToHistory(p.id); }, [p.id]);
+  // Track this product in recently viewed history & analytics dataLayer
+  useEffect(() => {
+    addToHistory(p.id);
+    trackViewItem({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      priceSatang: p.sale_price ?? p.price,
+    });
+  }, [p.id]);
 
   // Language spec:
   //   TH  → name_th  + description_th
