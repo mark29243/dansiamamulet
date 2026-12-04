@@ -46,7 +46,7 @@ export default function QuickContact() {
               {desc('สแกน QR เพื่อเพิ่มเป็นเพื่อน', 'Scan QR to add as friend', '扫描二维码添加好友')}
             </p>
             <img src="/wechat-qr.jpg" alt="WeChat QR" style={{ width: '100%', borderRadius: 8, marginBottom: 12 }} />
-            <p style={{ fontSize: 12, color: '#888', marginBottom: 16 }}>ID: jajackthai</p>
+            <p style={{ fontSize: 12, color: '#888', marginBottom: 16 }}>ID: jajackythai</p>
             <button
               onClick={() => setShowQR(false)}
               style={{

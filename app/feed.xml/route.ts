@@ -1,6 +1,8 @@
 import { createPublicClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 function escapeXml(str: string): string {
   return str
@@ -22,7 +24,9 @@ export async function GET() {
     .gt('stock', 0)
     .order('id', { ascending: true });
 
-  const items = (products ?? []).map((p) => {
+  const items = (products ?? [])
+    .filter((p) => Boolean((p.images as string[] | null)?.[0]))
+    .map((p) => {
     const url = `${baseUrl}/product/${p.slug}`;
     const imageUrl = (p.images as string[] | null)?.[0] ?? '';
     const effectivePrice = (p.sale_price && p.sale_price < p.price) ? p.sale_price : p.price;

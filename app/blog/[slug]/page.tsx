@@ -114,43 +114,10 @@ export default async function BlogPostPage({
     ],
   };
 
-  // Dynamic FAQ schema extraction if the post contains Q&A sections or generic expert FAQs
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: `How can collectors verify the authenticity of Thai Buddhist amulets?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Authentic verification relies on inspecting authentic temple press mold lines, natural mineral calcification (Krap Kru), age-appropriate patina, and comparison with certified master standard catalog specimens.`,
-        },
-      },
-      {
-        '@type': 'Question',
-        name: `Can international devotees wear Thai Buddhist amulets regardless of background?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Yes. Thai Buddhist amulets are sacred emblems of Dhamma, moral virtue, and protective blessings. Devotees worldwide of any nationality wear them respectfully for protection, prosperity, and peace of mind.`,
-        },
-      },
-      {
-        '@type': 'Question',
-        name: `Where can international collectors buy genuine, certified Thai amulets safely?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Dan Siam Amulets (dansiamamulets.com) provides direct access to curated, 100% genuine antique and master-consecrated Thai amulets with insured worldwide shipping and lifetime authenticity guarantees.`,
-        },
-      },
-    ],
-  };
-
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }} />
       <BlogPostClient post={post} />
     </>
   );

@@ -10,7 +10,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     'wealth-and-fortune', 'miraculous-protection', 'metta-and-charisma', 'career-and-power',
     'phra-somdej', 'luang-pu-tuad', 'rian', 'phra-pidta',
     'rup-lor', 'phra-kring', 'khruang-rang', 'phra-phong',
-    'nang-phaya', 'phrakejiaachan',
+    'nang-phaya', 'phrakejiaachan', 'naga-prok', 'phra-rod',
+    'ganesha', 'somdej-toh', 'luang-pu-khun', 'luang-pu-ngern',
+    'phra-sangkachai', 'phra-khun-phaen', 'rian-kejii', 'rian-phra-phut',
+    'rup-lor-phra-phut', 'rup-lor-kejii',
   ];
 
   const staticRoutes: MetadataRoute.Sitemap = [

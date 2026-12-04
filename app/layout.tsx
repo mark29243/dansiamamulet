@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     images: [
       {
-        url: '/og-image.svg',
+        url: '/og-image.jpg',
         width: 1200,
         height: 630,
         alt: 'Dan Siam Amulets — Authentic Thai Buddhist Amulets',
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Dan Siam Amulets · พระเครื่องแท้',
     description: 'Authentic Thai amulets from sacred temples. Worldwide shipping with certificate of authenticity.',
-    images: ['/og-image.svg'],
+    images: ['/og-image.jpg'],
   },
   appleWebApp: {
     capable: true,
@@ -154,7 +154,7 @@ const orgJsonLd = {
       '@id': `${siteUrl}/#store`,
       name: 'Dan Siam Amulets',
       url: siteUrl,
-      image: `${siteUrl}/og-image.svg`,
+      image: `${siteUrl}/og-image.jpg`,
       description: 'Authentic Thai Buddhist amulets — Phra Somdej, Luang Pu Tuad, Phra Pidta, Takrut, coin amulets and protective charms. Sourced from temples across Thailand.',
       currenciesAccepted: 'THB',
       paymentAccepted: 'Visa, Mastercard, PromptPay, Alipay, WeChat Pay',
@@ -185,6 +185,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{
             __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-TGJWFNH7');`,
           }}
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Noto+Sans+TC:wght@300;400;500;600&family=Noto+Serif+Thai:wght@300;400;600;700&display=swap"
         />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createPublicClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 function escapeCsv(str: string | number | null | undefined): string {
   if (str === null || str === undefined) return '""';

@@ -18,6 +18,25 @@ const nextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: '/blog/1792158851271',
+        destination: '/blog/phra-somdej-bang-khun-phrom-authentication-guide',
+        permanent: true,
+      },
+      {
+        source: '/product/2505',
+        destination: '/product/phra-shiva-ajarn-chuea-wat-saphan-sung-2505',
+        permanent: true,
+      },
+      {
+        source: '/product/2',
+        destination: '/product/look-om-jindamani-luang-pho-thong-yu-wat-tha-sao',
+        permanent: true,
+      },
+    ];
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

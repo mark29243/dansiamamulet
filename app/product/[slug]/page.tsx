@@ -78,13 +78,6 @@ export default async function ProductPage({ params }: { params: { slug: string }
     image: p.images ?? [],
     brand: { '@type': 'Brand', name: 'Dan Siam Amulets' },
     itemCondition: 'https://schema.org/UsedCondition',
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.9',
-      reviewCount: '34',
-      bestRating: '5',
-      worstRating: '1',
-    },
     offers: {
       '@type': 'Offer',
       url: productUrl,
@@ -163,37 +156,6 @@ export default async function ProductPage({ params }: { params: { slug: string }
     ],
   };
 
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: `Is ${p.name || 'this amulet'} 100% authentic and certified?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Yes. Every sacred amulet offered by Dan Siam Amulets is individually verified authentic by senior Thai amulet authenticators, accompanied by our lifetime authenticity guarantee.`,
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'How does international shipping and insurance work?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'We ship worldwide via express international couriers (DHL / FedEx / EMS) with full transit insurance, real-time tracking, and shockproof protective packaging.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: `What spiritual powers and blessings are associated with ${p.name || 'this piece'}?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `In traditional Thai Buddhist belief, this sacred amulet was consecrated by revered master monks to bestow Metta Mahaniyom (loving-kindness and charisma), Chok Lap (wealth and business fortune), and Klaew Klaad (miraculous protection from harm).`,
-        },
-      },
-    ],
-  };
-
   const { data: related } = await supabase
     .from('products')
     .select('id, name, name_th, name_zh, slug, images, price, sale_price, stock, category')
@@ -211,10 +173,6 @@ export default async function ProductPage({ params }: { params: { slug: string }
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }}
       />
       <ViewTracker productId={p.id} />
       <ProductDetail product={p} related={(related ?? []) as unknown as Product[]} />
