@@ -7,7 +7,19 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/facebook-feed.csv'],
+        disallow: ['/admin/', '/api/', '/cart', '/checkout', '/orders', '/search', '/staff/'],
+      },
+      {
+        userAgent: [
+          'OAI-SearchBot',
+          'ChatGPT-User',
+          'PerplexityBot',
+          'Perplexity-User',
+          'meta-webindexer',
+          'facebookexternalhit',
+        ],
+        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/facebook-feed.csv'],
         disallow: ['/admin/', '/api/', '/cart', '/checkout', '/orders', '/search', '/staff/'],
       },
       {

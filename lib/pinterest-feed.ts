@@ -72,13 +72,18 @@ export function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/** Strip accidental leading '+' or ':' import quirks while normalizing whitespace. */
+export function cleanProductTitle(str?: string | null): string {
+  return sanitizeXmlText(str).replace(/\s+/g, ' ').replace(/^[+:\s]+/, '').trim();
+}
+
 export function buildBilingualTitle(
   nameEn?: string | null,
   nameTh?: string | null,
   maxLen = 150
 ): string {
-  const cleanEn = sanitizeXmlText(nameEn).replace(/\s+/g, ' ');
-  const cleanTh = sanitizeXmlText(nameTh).replace(/\s+/g, ' ');
+  const cleanEn = cleanProductTitle(nameEn);
+  const cleanTh = cleanProductTitle(nameTh);
 
   if (cleanEn && !hasThai(cleanEn) && cleanTh) {
     const combined = `${cleanEn} · ${cleanTh}`;

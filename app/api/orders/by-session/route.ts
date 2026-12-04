@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const admin = createAdminClient();
   const { data } = await admin
     .from('orders')
-    .select('id, status, total, items')
+    .select('id, status, total, items, discount_code, discount_amount')
     .eq('stripe_session_id', sessionId)
     .single();
 

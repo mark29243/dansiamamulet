@@ -104,6 +104,8 @@ export function trackBeginCheckout(
 export function trackPurchase(order: {
   id: string;
   total: number;
+  discount_code?: string | null;
+  affiliation?: string | null;
   items?: Array<{ product_id?: number; id?: number; name: string; price: number; qty: number }>;
 }): void {
   if (typeof window === 'undefined' || !order.id) return;
@@ -117,17 +119,23 @@ export function trackPurchase(order: {
   const value = Number((order.total / 100).toFixed(2));
   const orderItems = Array.isArray(order.items) ? order.items : [];
   const orderQty = orderItems.reduce((s, i) => s + (Number(i.qty) || 1), 0);
+  const coupon = order.discount_code?.trim().toUpperCase() || undefined;
+  const affiliation = order.affiliation?.trim() || (coupon ? `partner_${coupon}` : undefined);
+
   pushDataLayer({
     event: 'purchase',
     transaction_id: order.id,
     currency: 'THB',
     value,
     order_quantity: orderQty || 1,
+    ...(coupon ? { coupon } : {}),
     content_ids: orderItems.map((i) => String(i.product_id ?? i.id ?? i.name)),
     ecommerce: {
       transaction_id: order.id,
       currency: 'THB',
       value,
+      ...(coupon ? { coupon } : {}),
+      ...(affiliation ? { affiliation } : {}),
       items: orderItems.map((i) => ({
         item_id: String(i.product_id ?? i.id ?? i.name),
         item_name: i.name,

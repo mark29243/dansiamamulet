@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createPublicClient } from '@/lib/supabase/server';
+import {
+  SITE_URL,
+  buildBilingualTitle,
+  buildProductDescription,
+  fetchAllPublishedInStockProducts,
+  mapCategoryToProductType,
+} from '@/lib/pinterest-feed';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,79 +18,70 @@ function escapeCsv(str: string | number | null | undefined): string {
 }
 
 export async function GET() {
-  const supabase = createPublicClient();
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com').replace(/\/+$/, '');
+  try {
+    const products = await fetchAllPublishedInStockProducts();
 
-  // Fetch only published products that are in stock
-  const { data: products, error } = await supabase
-    .from('products')
-    .select('id, legacy_id, slug, name, name_th, short, description, description_th, price, sale_price, stock, images')
-    .eq('published', true)
-    .gt('stock', 0);
-
-  if (error) {
-    console.error('Failed to fetch products for Facebook feed:', error);
-    return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 });
-  }
-
-  // Facebook standard columns
-  const headers = [
-    'id', 
-    'title', 
-    'description', 
-    'availability', 
-    'condition',
-    'price', 
-    'link', 
-    'image_link', 
-    'brand', 
-    'inventory'
-  ];
-
-  const rows = [headers.join(',')];
-
-  for (const product of products || []) {
-    const id = product.legacy_id || product.id;
-    const title = product.name_th || product.name;
-    const desc = product.description_th || product.short || product.description || title;
-    
-    // Facebook expects price format: "100.00 THB"
-    // Use sale_price if it exists, otherwise use regular price
-    const currentPrice = product.sale_price || product.price;
-    const priceStr = `${(currentPrice / 100).toFixed(2)} THB`;
-    
-    const link = `${baseUrl}/product/${product.slug}`;
-    const imageLink = product.images && product.images.length > 0 ? product.images[0] : '';
-
-    // Facebook requires an image. If a product doesn't have one, skip it.
-    if (!imageLink) continue;
-
-    const row = [
-      escapeCsv(id),
-      escapeCsv(title.substring(0, 150)), // Max 150 chars
-      escapeCsv(desc.substring(0, 500)),
-      'in stock',
-      'new',
-      escapeCsv(priceStr),
-      escapeCsv(link),
-      escapeCsv(imageLink),
-      escapeCsv('Dansiamamulets'),
-      product.stock
+    const headers = [
+      'id',
+      'title',
+      'description',
+      'availability',
+      'condition',
+      'price',
+      'sale_price',
+      'link',
+      'image_link',
+      'additional_image_link',
+      'brand',
+      'google_product_category',
+      'product_type',
+      'inventory',
     ];
 
-    rows.push(row.join(','));
-  }
+    const rows = [headers.join(',')];
 
-  const csvContent = rows.join('\n');
+    for (const p of products) {
+      const title = buildBilingualTitle(p.name, p.name_th, 150);
+      const desc = buildProductDescription(p, 1000).replace(/\s+/g, ' ').trim();
+      const priceStr = `${(p.price / 100).toFixed(2)} THB`;
+      const hasSale = p.sale_price !== null && p.sale_price > 0 && p.sale_price < p.price;
+      const salePriceStr = hasSale ? `${(p.sale_price! / 100).toFixed(2)} THB` : '';
+      const link = `${SITE_URL}/product/${encodeURIComponent(p.slug)}`;
+      const primaryImage = p.images[0];
+      const additionalImages = p.images.slice(1, 10).join(',');
 
-  // Return as a downloadable CSV file
-  return new NextResponse(csvContent, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="facebook_catalog.csv"',
-      // Cache for 12 hours on Vercel Edge CDN to minimize Fast Origin Transfer
-      'Cache-Control': 'public, s-maxage=43200, stale-while-revalidate=3600'
+      const row = [
+        escapeCsv(p.id),
+        escapeCsv(title),
+        escapeCsv(desc),
+        'in stock',
+        'used',
+        escapeCsv(priceStr),
+        escapeCsv(salePriceStr),
+        escapeCsv(link),
+        escapeCsv(primaryImage),
+        escapeCsv(additionalImages),
+        escapeCsv('Dan Siam Amulets'),
+        escapeCsv('Arts & Entertainment > Hobbies & Creative Arts > Collectibles'),
+        escapeCsv(mapCategoryToProductType(p.category)),
+        p.stock,
+      ];
+
+      rows.push(row.join(','));
     }
-  });
+
+    const csvContent = rows.join('\n');
+
+    return new NextResponse(csvContent, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="facebook_catalog.csv"',
+        'Cache-Control': 'public, s-maxage=43200, stale-while-revalidate=3600',
+      },
+    });
+  } catch (err) {
+    console.error('[facebook-feed.csv] Failed to generate feed:', err);
+    return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 });
+  }
 }

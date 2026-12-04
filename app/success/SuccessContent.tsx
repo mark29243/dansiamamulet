@@ -16,7 +16,15 @@ function SuccessInner() {
   const { clear } = useCart();
   const { lang } = useLang();
   const t = getDict(lang);
-  const [order, setOrder] = useState<{ id: string; status: string; total: number; items: any[]; customer_email?: string } | null>(null);
+  const [order, setOrder] = useState<{
+    id: string;
+    status: string;
+    total: number;
+    items: any[];
+    customer_email?: string;
+    discount_code?: string | null;
+    discount_amount?: number | null;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

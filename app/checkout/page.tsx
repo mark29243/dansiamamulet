@@ -69,8 +69,19 @@ export default function CheckoutPage() {
     }
   }, []);
 
+  const couponPrefilledRef = useRef(false);
+
   useEffect(() => {
     setMounted(true);
+    if (!couponPrefilledRef.current) {
+      couponPrefilledRef.current = true;
+      try {
+        const couponParam = new URLSearchParams(window.location.search).get('coupon');
+        if (couponParam && couponParam.trim()) {
+          setDiscountCode(couponParam.trim().toUpperCase());
+        }
+      } catch {}
+    }
     if (hydrated && items.length === 0) router.replace('/cart');
   }, [hydrated, items.length, router]);
 
@@ -102,26 +113,35 @@ export default function CheckoutPage() {
         : selectedOption.cost)
     : 0;
   const shipping = (isTH && subtotal >= FREE_SHIPPING_THRESHOLD) ? 0 : baseShipping;
-  const discountAmount = (discountPercent ? Math.round(subtotal * discountPercent / 100) : 0) + (discountFreeShip ? shipping : 0);
+  const rawDiscountAmount = (discountPercent ? Math.round(subtotal * discountPercent / 100) : 0) + (discountFreeShip ? shipping : 0);
+  const discountAmount = Math.min(rawDiscountAmount, subtotal + shipping);
   const total = subtotal - discountAmount + shipping;
 
   async function applyDiscount() {
-    if (!discountCode.trim() || !form.email.trim()) {
-      setDiscountError(lang === 'th' ? 'กรุณากรอกอีเมลก่อน' : lang === 'zh' ? '请先填写邮箱' : 'Please enter your email first');
-      return;
-    }
+    if (!discountCode.trim()) return;
     setValidatingCode(true);
     setDiscountError('');
     try {
       const res = await fetch('/api/discount/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: discountCode.trim().toUpperCase(), email: form.email.trim() }),
+        body: JSON.stringify({
+          code: discountCode.trim().toUpperCase(),
+          email: form.email.trim() || undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && (data as any).valid) {
         setDiscountPercent((data as any).percent);
         setDiscountFreeShip(!!(data as any).free_shipping);
+      } else if ((data as any).requires_email) {
+        setDiscountError(
+          lang === 'th'
+            ? 'กรุณากรอกอีเมลก่อนสำหรับโค้ดส่วนตัวนี้'
+            : lang === 'zh'
+              ? '请先填写邮箱以使用个人折扣码'
+              : 'Please enter your email first for this personal code'
+        );
       } else {
         setDiscountError((data as any).error || (lang === 'th' ? 'โค้ดไม่ถูกต้อง' : lang === 'zh' ? '折扣码无效' : 'Invalid code'));
       }

@@ -6,6 +6,7 @@ import type { CartItem } from '@/lib/types';
 import { rateLimit, getIp } from '@/lib/rate-limit';
 import { checkOrigin } from '@/lib/csrf';
 import { validateShipping, isRemotePostal, type CarrierCode } from '@/lib/shipping';
+import { isMultiUsePartnerCode } from '@/lib/discount';
 
 export const runtime = 'nodejs';
 
@@ -143,20 +144,28 @@ export async function POST(req: Request) {
 
     // Validate discount code server-side
     let discountAmount = 0;
-    let discountCodeId: number | null = null;
+    let claimSingleUseDiscountId: number | null = null;
     if (discount_code) {
       const code = discount_code.toUpperCase().trim();
       const { data: dc } = await admin
         .from('discount_codes')
-        .select('id, percent, free_shipping, expires_at, used_at, email')
+        .select('id, percent, free_shipping, expires_at, used, used_at, email')
         .eq('code', code)
         .single();
-      if (!dc || dc.used_at || new Date(dc.expires_at) < new Date() || dc.email.toLowerCase() !== customer.email.toLowerCase()) {
+      const isPartnerCode = dc ? isMultiUsePartnerCode(dc) : false;
+      if (
+        !dc ||
+        dc.used ||
+        dc.used_at ||
+        new Date(dc.expires_at) < new Date() ||
+        (!isPartnerCode && dc.email!.toLowerCase().trim() !== customer.email.toLowerCase().trim())
+      ) {
         return NextResponse.json({ error: 'Invalid or expired discount code' }, { status: 400 });
       }
       discountAmount = Math.round(subtotal * dc.percent / 100);
       if (dc.free_shipping) discountAmount += shipping_cost;
-      discountCodeId = dc.id;
+      discountAmount = Math.min(discountAmount, subtotal + shipping_cost);
+      claimSingleUseDiscountId = isPartnerCode ? null : dc.id;
     }
 
     const total = subtotal - discountAmount + shipping_cost;
@@ -243,13 +252,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not create order' }, { status: 500 });
     }
 
-    // Atomically claim discount code (single-use). The `.is('used_at', null)`
-    // guard prevents a concurrent checkout from reusing the same code.
-    if (discountCodeId) {
+    // Atomically claim single-use customer discount code (partner/campaign codes stay multi-use).
+    if (claimSingleUseDiscountId) {
       const { data: claimed } = await admin
         .from('discount_codes')
-        .update({ used_at: new Date().toISOString(), order_id: order.id })
-        .eq('id', discountCodeId)
+        .update({ used: true, used_at: new Date().toISOString(), order_id: order.id })
+        .eq('id', claimSingleUseDiscountId)
         .is('used_at', null)
         .select('id');
       if (!claimed?.length) {
@@ -294,12 +302,12 @@ export async function POST(req: Request) {
       }
       session = await stripe.checkout.sessions.create(sessionParams);
     } catch (stripeErr: any) {
-      // Stripe failed after we claimed the discount code — release it and cancel the order
-      if (discountCodeId) {
+      // Stripe failed after we claimed a single-use discount code — release it and cancel the order
+      if (claimSingleUseDiscountId) {
         await admin
           .from('discount_codes')
-          .update({ used_at: null, order_id: null })
-          .eq('id', discountCodeId);
+          .update({ used: false, used_at: null, order_id: null })
+          .eq('id', claimSingleUseDiscountId);
       }
       await admin.from('orders').update({ status: 'cancelled' }).eq('id', order.id);
       console.error('[checkout] Stripe session create failed:', stripeErr.message);
