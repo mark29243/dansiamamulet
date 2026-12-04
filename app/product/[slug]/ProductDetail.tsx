@@ -118,9 +118,9 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
         <div className="container">
           {/* Breadcrumb */}
           <nav className="breadcrumb" style={{ marginBottom: 20 }}>
-            <Link href="/">{t.nav.home}</Link>
+            <Link href="/" prefetch={false}>{t.nav.home}</Link>
             <span className="breadcrumb-sep">/</span>
-            <Link href="/shop">{t.nav.shop}</Link>
+            <Link href="/shop" prefetch={false}>{t.nav.shop}</Link>
             <span className="breadcrumb-sep">/</span>
             <span style={{ color: 'var(--text)' }}>{getCatName(p.category, lang)}</span>
             <span className="breadcrumb-sep">/</span>
@@ -283,7 +283,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
                     lang === 'th' ? (r.name_th || r.name) :
                     /* en & zh */   r.name;
                   return (
-                    <Link key={r.id} href={`/product/${r.slug}`} className="card" style={{ overflow: 'hidden', padding: 0, textDecoration: 'none', color: 'inherit', transition: 'all 0.2s' }}>
+                    <Link key={r.id} href={`/product/${r.slug}`} prefetch={false} className="card" style={{ overflow: 'hidden', padding: 0, textDecoration: 'none', color: 'inherit', transition: 'all 0.2s' }}>
                       <div style={{ aspectRatio: '4/3', overflow: 'hidden', background: 'var(--cream-dark)' }}>
                         {r.images[0] && (
                           <SafeImage src={r.images[0]} alt={rName} width={220} height={220} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />

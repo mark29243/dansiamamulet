@@ -1,5 +1,6 @@
 import { createPublicClient } from '@/lib/supabase/server';
 import type { Product } from '@/lib/types';
+import { INITIAL_PAGE_SIZE, computeCategoryCounts, computeMaxPriceBaht, toSlimProduct } from '@/lib/shop-data';
 import HomeHero from './HomeHero';
 import HomeShop from './HomeShop';
 import ReviewsSection from '@/components/ReviewsSection';
@@ -11,7 +12,7 @@ async function getProducts(): Promise<Product[]> {
   const supabase = createPublicClient();
   const { data, error } = await supabase
     .from('products')
-    .select('id, slug, name, name_th, name_zh, category, price, sale_price, stock, short, images, is_featured')
+    .select('id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at')
     .eq('published', true)
     .order('stock', { ascending: false })
     .order('id', { ascending: true });
@@ -19,7 +20,7 @@ async function getProducts(): Promise<Product[]> {
     console.error('Failed to load products:', error);
     return [];
   }
-  return (data ?? []) as Product[];
+  return (data ?? []) as unknown as Product[];
 }
 
 async function getHomepageSettings(): Promise<Record<string, string>> {
@@ -41,13 +42,23 @@ export default async function HomePage() {
   const newestProducts = products
     .filter((p) => (p.stock ?? 1) > 0 && p.images && p.images.length > 0)
     .sort((a, b) => b.id - a.id)
-    .slice(0, 4);
+    .slice(0, 4)
+    .map(toSlimProduct);
+
+  const categoryCounts = computeCategoryCounts(products);
+  const maxPrice = computeMaxPriceBaht(products);
+  const initialProducts = products.slice(0, INITIAL_PAGE_SIZE).map(toSlimProduct);
 
   return (
     <>
       <HomeHero productCount={products.length} products={newestProducts} customImages={customImages} />
       <ReviewsSection />
-      <HomeShop products={products} />
+      <HomeShop
+        products={initialProducts}
+        initialTotalCount={products.length}
+        initialCategoryCounts={categoryCounts}
+        initialMaxPrice={maxPrice}
+      />
     </>
   );
 }

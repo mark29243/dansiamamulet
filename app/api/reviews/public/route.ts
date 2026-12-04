@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
-export const revalidate = 120;
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -29,5 +30,9 @@ export async function GET(req: Request) {
     };
   });
 
-  return NextResponse.json(masked);
+  return NextResponse.json(masked, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=3600',
+    },
+  });
 }

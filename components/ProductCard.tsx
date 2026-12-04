@@ -55,7 +55,7 @@ const priceDisplay = useLocalPrice(displayPrice, lang);
   };
 
   return (
-    <Link href={`/product/${p.slug}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block', height: '100%' }}>
+    <Link href={`/product/${p.slug}`} prefetch={false} style={{ textDecoration: 'none', color: 'inherit', display: 'block', height: '100%' }}>
       <article className="pcard" style={{ background: 'var(--glass)', backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-lg)', transition: 'all var(--transition)', position: 'relative', overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column' }}>
         <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 3, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {p.stock === 0 && <span className="badge badge-oos">{t.product.oos}</span>}
@@ -95,13 +95,6 @@ const priceDisplay = useLocalPrice(displayPrice, lang);
             </button>
           </div>
         </div>
-        <style>{`
-          .pcard:hover { transform: translateY(-4px); box-shadow: 0 20px 48px rgba(26,18,8,0.14); border-color: rgba(201,168,76,0.5); background: rgba(255,250,242,0.78); }
-          .pcard:hover img { transform: scale(1.05); }
-          .pcard:hover .quick-view-btn { opacity: 1; transform: translateY(0); }
-          .pcard:hover .quick-view-btn:hover { background: var(--gold); color: var(--deep); border-color: var(--gold); }
-          @media (max-width: 768px) { .quick-view-btn { display: none; } }
-        `}</style>
       </article>
     </Link>
   );

@@ -368,3 +368,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
 }
 .breadcrumb a:hover { color: var(--gold-dark); }
 .breadcrumb-sep { color: var(--text-faint); }
+
+/* Product card hover styles (shared globally instead of per-card <style> tags) */
+.pcard:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 48px rgba(26, 18, 8, 0.14);
+  border-color: rgba(201, 168, 76, 0.5);
+  background: rgba(255, 250, 242, 0.78);
+}
+.pcard:hover img { transform: scale(1.05); }
+.pcard:hover .quick-view-btn { opacity: 1; transform: translateY(0); }
+.pcard:hover .quick-view-btn:hover { background: var(--gold); color: var(--deep); border-color: var(--gold); }
+@media (max-width: 768px) { .quick-view-btn { display: none; } }

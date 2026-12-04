@@ -93,7 +93,7 @@ export default function RecentlyViewedRow({ excludeId }: { excludeId?: number })
                       </div>
 
                       {/* Image */}
-                      <Link href={`/product/${p.slug}`} style={{ display: 'block', textDecoration: 'none' }}>
+                      <Link href={`/product/${p.slug}`} prefetch={false} style={{ display: 'block', textDecoration: 'none' }}>
                         <div style={{ position: 'relative', width: '100%', aspectRatio: '1', background: 'var(--cream)' }}>
                           {p.images?.[0] ? (
                             <SafeImage

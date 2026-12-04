@@ -88,10 +88,10 @@ export default function HomeHero({
           </p>
 
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Link href="/shop" className="btn-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Link href="/shop" prefetch={false} className="btn-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <IconShop /> {lang === 'th' ? 'ดูสินค้าทั้งหมด' : lang === 'zh' ? '查看全部' : 'Browse All'}
             </Link>
-            <Link href="/about" className="btn-outline-light">
+            <Link href="/about" prefetch={false} className="btn-outline-light">
               {lang === 'th' ? 'เกี่ยวกับเรา' : lang === 'zh' ? '关于我们' : 'About Us'}
             </Link>
           </div>
@@ -148,6 +148,7 @@ export default function HomeHero({
           <div style={{ textAlign: 'center', marginTop: 32 }}>
             <Link
               href="#shop"
+              prefetch={false}
               className="btn-outline-gold"
               style={{
                 display: 'inline-flex',
@@ -193,7 +194,7 @@ export default function HomeHero({
               </div>
             </div>
           </div>
-          <Link href="/returns" data-guarantee-btn="" className="btn-outline-light" style={{ fontSize: 12, padding: '10px 20px', whiteSpace: 'nowrap' }}>
+          <Link href="/returns" prefetch={false} data-guarantee-btn="" className="btn-outline-light" style={{ fontSize: 12, padding: '10px 20px', whiteSpace: 'nowrap' }}>
             {lang === 'th' ? 'ดูเงื่อนไขการรับประกัน' : lang === 'zh' ? '查看保证条款' : 'View Guarantee Terms'}
           </Link>
         </div>
@@ -260,7 +261,7 @@ function NewArrivalCard({ p, lang }: { p: Product; lang: string }) {
   const catName = getCatName(p.category, lang as any);
 
   return (
-    <Link href={`/product/${p.slug}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block', height: '100%' }}>
+    <Link href={`/product/${p.slug}`} prefetch={false} style={{ textDecoration: 'none', color: 'inherit', display: 'block', height: '100%' }}>
       <div
         className="cat-card"
         style={{
@@ -391,7 +392,7 @@ function StatItem({ icon, num, label, href, reviewLabel }: { icon: React.ReactNo
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
     ...(href ? { cursor: 'pointer', transition: 'opacity 0.15s' } : {}),
   };
-  if (href) return <Link href={href} style={{ ...style, textDecoration: 'none' }}>{inner}</Link>;
+  if (href) return <Link href={href} prefetch={false} style={{ ...style, textDecoration: 'none' }}>{inner}</Link>;
   return <div style={style}>{inner}</div>;
 }
 

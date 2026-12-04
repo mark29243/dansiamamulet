@@ -53,7 +53,7 @@ export default function ReviewsSection() {
         </div>
 
         <div style={{ textAlign: 'center' }}>
-          <Link href="/reviews" className="btn-outline" style={{ fontSize: 12, padding: '10px 24px' }}>
+          <Link href="/reviews" prefetch={false} className="btn-outline" style={{ fontSize: 12, padding: '10px 24px' }}>
             {lang === 'th' ? 'ดูรีวิวทั้งหมด' : lang === 'zh' ? '查看全部评价' : 'See All Reviews'}
           </Link>
         </div>

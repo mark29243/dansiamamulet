@@ -9,6 +9,7 @@ import { useCart } from './CartProvider';
 import { useToast } from './ToastProvider';
 import { getDict } from '@/lib/i18n';
 import { formatPrice } from '@/lib/utils';
+import { createClient } from '@/lib/supabase/client';
 import WishlistButton from './WishlistButton';
 import type { Product } from '@/lib/types';
 
@@ -19,16 +20,42 @@ export default function QuickView({ product, onClose }: { product: Product | nul
   const t = getDict(lang);
   const [qty, setQty] = useState(1);
   const [imgIdx, setImgIdx] = useState(0);
+  const [detail, setDetail] = useState<{ images?: string[]; short?: string | null } | null>(null);
 
   useEffect(() => {
     if (product) {
       setQty(1);
       setImgIdx(0);
+      setDetail(null);
       document.body.style.overflow = 'hidden';
     } else {
+      setDetail(null);
       document.body.style.overflow = '';
     }
     return () => { document.body.style.overflow = ''; };
+  }, [product]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (product.short && product.images.length > 1) return;
+    let cancelled = false;
+    const supabase = createClient();
+    supabase
+      .from('products')
+      .select('images, short')
+      .eq('id', product.id)
+      .single()
+      .then(({ data }) => {
+        if (!cancelled && data) {
+          setDetail({
+            images: Array.isArray(data.images) ? data.images : product.images,
+            short: data.short ?? null,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [product]);
 
   useEffect(() => {
@@ -39,6 +66,9 @@ export default function QuickView({ product, onClose }: { product: Product | nul
   }, [product, onClose]);
 
   if (!product) return null;
+
+  const activeImages = (detail?.images && detail.images.length > 0 ? detail.images : product.images) ?? [];
+  const activeShort = detail?.short ?? product.short;
 
   const displayName =
     lang === 'th' ? (product.name_th || product.name) :
@@ -120,7 +150,7 @@ export default function QuickView({ product, onClose }: { product: Product | nul
           <div style={{ background: 'var(--cream-dark)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ flex: 1, position: 'relative', minHeight: 320, overflow: 'hidden' }}>
               <SwipeableGallery
-                images={product.images.slice(0, 5)}
+                images={activeImages.slice(0, 5)}
                 alt={product.name}
                 activeIndex={imgIdx}
                 onChangeIndex={setImgIdx}
@@ -129,9 +159,9 @@ export default function QuickView({ product, onClose }: { product: Product | nul
                 cursor="grab"
               />
             </div>
-            {product.images.length > 1 && (
+            {activeImages.length > 1 && (
               <div style={{ display: 'flex', gap: 6, padding: 8, background: 'rgba(0,0,0,0.06)', overflowX: 'auto' }}>
-                {product.images.slice(0, 5).map((url, i) => (
+                {activeImages.slice(0, 5).map((url, i) => (
                   <button
                     key={i}
                     onClick={() => setImgIdx(i)}
@@ -187,9 +217,9 @@ export default function QuickView({ product, onClose }: { product: Product | nul
               )}
             </div>
 
-            {product.short && (
+            {activeShort && (
               <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.7, marginBottom: 20, flex: 1 }}>
-                {product.short.slice(0, 200)}{product.short.length > 200 ? '…' : ''}
+                {activeShort.slice(0, 200)}{activeShort.length > 200 ? '…' : ''}
               </p>
             )}
 
@@ -210,6 +240,7 @@ export default function QuickView({ product, onClose }: { product: Product | nul
               </button>
               <Link
                 href={`/product/${product.slug}`}
+                prefetch={false}
                 className="btn-outline"
                 onClick={onClose}
                 style={{ flexShrink: 0 }}

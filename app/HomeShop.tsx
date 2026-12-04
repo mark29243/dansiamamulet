@@ -9,11 +9,44 @@ import { getDict, getCatName, CAT_SLUG } from '@/lib/i18n';
 import { useCurrency } from '@/components/CurrencyProvider';
 import { formatPrice } from '@/lib/utils';
 import { IcoSearch, IcoFilter } from '@/components/icons';
+import { createClient } from '@/lib/supabase/client';
+import { toSlimProduct } from '@/lib/shop-data';
 import type { Product } from '@/lib/types';
 import { VIRTUES, filterProductsByVirtue, type VirtueInfo } from '@/lib/virtues';
 
 const DESKTOP_PER_PAGE = 20;
 const MOBILE_PER_PAGE = 20;
+
+let fullCatalogPromise: Promise<Product[]> | null = null;
+
+async function loadFullCatalogFromSupabase(): Promise<Product[]> {
+  if (fullCatalogPromise) return fullCatalogPromise;
+  fullCatalogPromise = (async () => {
+    const supabase = createClient();
+    const pageSize = 1000;
+    const all: Product[] = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at')
+        .eq('published', true)
+        .order('stock', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as Partial<Product>[];
+      for (const row of rows) {
+        all.push(toSlimProduct(row));
+      }
+      if (rows.length < pageSize) break;
+    }
+    return all;
+  })().catch((err) => {
+    fullCatalogPromise = null;
+    throw err;
+  });
+  return fullCatalogPromise;
+}
 
 export default function HomeShop({
   products,
@@ -21,12 +54,20 @@ export default function HomeShop({
   currentSlug,
   virtueInfo,
   preFilteredByVirtue = false,
+  initialTotalCount,
+  initialCategoryCounts,
+  initialMaxPrice,
+  virtueProductIds,
 }: {
   products: Product[];
   defaultCategory?: string;
   currentSlug?: string;
   virtueInfo?: VirtueInfo;
   preFilteredByVirtue?: boolean;
+  initialTotalCount?: number;
+  initialCategoryCounts?: Record<string, number>;
+  initialMaxPrice?: number;
+  virtueProductIds?: number[];
 }) {
   const { lang } = useLang();
   const { rates } = useCurrency();
@@ -58,14 +99,24 @@ export default function HomeShop({
 
   const CAT_ORDER = ['พระสมเด็จ', 'พระนางพญา', 'พระปิดตา', 'พระนาคปรก', 'พระกริ่ง', 'พระผง', 'พระรอด', 'เหรียญ', 'รูปหล่อ', 'เครื่องราง', 'พระพิฆเนศ', 'หลวงพ่อทวด', 'หลวงปู่โต พรหมรังสี', 'หลวงพ่อคูณ', 'หลวงพ่อเงิน', 'พระเกจิอาจารย์'];
 
+  const [fullCatalog, setFullCatalog] = useState<Product[] | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    products.forEach((p) => {
-      p.category.split(',').forEach((c) => {
-        const cat = c.trim();
-        counts.set(cat, (counts.get(cat) || 0) + 1);
+    if (initialCategoryCounts && !fullCatalog) {
+      for (const [k, v] of Object.entries(initialCategoryCounts)) {
+        counts.set(k, v);
+      }
+    } else {
+      const source = fullCatalog ?? products;
+      source.forEach((p) => {
+        p.category.split(',').forEach((c) => {
+          const cat = c.trim();
+          if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
       });
-    });
+    }
     return Array.from(counts.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => {
@@ -73,7 +124,7 @@ export default function HomeShop({
         const ib = CAT_ORDER.indexOf(b.name);
         return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       });
-  }, [products]);
+  }, [products, fullCatalog, initialCategoryCounts]);
 
   const [selectedCats, setSelectedCats] = useState<string[]>(defaultCategory ? [defaultCategory] : []);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, Infinity]);
@@ -93,7 +144,41 @@ export default function HomeShop({
   const [searchLoading, setSearchLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const maxPrice = useMemo(() => Math.max(...products.map((p) => p.sale_price ?? p.price)) / 100, [products]);
+  const hasMoreThanInitial = (initialTotalCount ?? products.length) > products.length;
+  const isDefaultInitialView =
+    !search.trim() &&
+    page === 1 &&
+    sort === 'default' &&
+    filter === 'all' &&
+    priceRange[0] === 0 &&
+    priceRange[1] === Infinity &&
+    (defaultCategory
+      ? selectedCats.length === 1 && selectedCats[0] === defaultCategory
+      : selectedCats.length === 0);
+
+  useEffect(() => {
+    if (isDefaultInitialView || !hasMoreThanInitial || fullCatalog) return;
+    let cancelled = false;
+    setCatalogLoading(true);
+    loadFullCatalogFromSupabase()
+      .then((rows) => {
+        if (!cancelled) setFullCatalog(rows);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDefaultInitialView, hasMoreThanInitial, fullCatalog]);
+
+  const maxPrice = useMemo(() => {
+    if (!fullCatalog && initialMaxPrice !== undefined) return initialMaxPrice;
+    const src = fullCatalog ?? products;
+    if (!src.length) return 0;
+    return Math.max(...src.map((p) => p.sale_price ?? p.price)) / 100;
+  }, [products, fullCatalog, initialMaxPrice]);
 
   // Fetch search results from API when search term changes
   useEffect(() => {
@@ -118,12 +203,21 @@ export default function HomeShop({
     return () => clearTimeout(debounceRef.current);
   }, [search]);
 
-  const filtered = useMemo(() => {
-    // Use API search results when searching, otherwise full product list
-    let r = search.trim() ? (searchResults ?? []) : [...products];
+  const virtueIdSet = useMemo(
+    () => (virtueProductIds ? new Set(virtueProductIds) : null),
+    [virtueProductIds]
+  );
 
-    if (virtueInfo && (!preFilteredByVirtue || search.trim())) {
-      r = filterProductsByVirtue(r, virtueInfo.slug);
+  const filtered = useMemo(() => {
+    // Use API search results when searching, otherwise full lazy-loaded catalog (or initial SSR slice)
+    let r = search.trim() ? (searchResults ?? []) : [...(fullCatalog ?? products)];
+
+    if (virtueInfo && (!preFilteredByVirtue || search.trim() || fullCatalog)) {
+      if (virtueIdSet) {
+        r = r.filter((p) => virtueIdSet.has(p.id));
+      } else {
+        r = filterProductsByVirtue(r, virtueInfo.slug);
+      }
     }
 
     if (filter === 'instock') r = r.filter((p) => p.stock > 0);
@@ -139,13 +233,27 @@ export default function HomeShop({
     if (sort === 'price-asc') r.sort((a, b) => (a.sale_price ?? a.price) - (b.sale_price ?? b.price));
     else if (sort === 'price-desc') r.sort((a, b) => (b.sale_price ?? b.price) - (a.sale_price ?? a.price));
     else if (sort === 'name') r.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sort === 'newest') r.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    else if (sort === 'newest') {
+      r.sort((a, b) => {
+        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+        return tb !== ta ? tb - ta : b.id - a.id;
+      });
+    }
     return r;
-  }, [products, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, currencyRate]);
+  }, [products, fullCatalog, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, virtueIdSet, currencyRate]);
 
   useEffect(() => { setPage(1); }, [search, filter, selectedCats, priceRange, sort, virtueInfo]);
 
-  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const displayTotal =
+    isDefaultInitialView && !fullCatalog
+      ? (initialTotalCount ?? filtered.length)
+      : !fullCatalog && catalogLoading && initialTotalCount !== undefined
+        ? initialTotalCount
+        : filtered.length;
+  const sidebarTotalProducts = fullCatalog?.length ?? initialTotalCount ?? products.length;
+
+  const pages = Math.max(1, Math.ceil(displayTotal / PER_PAGE));
   const start = (page - 1) * PER_PAGE;
   const pageItems = filtered.slice(start, start + PER_PAGE);
 
@@ -196,7 +304,7 @@ export default function HomeShop({
             {lang === 'th' ? virtueInfo.desc_th : lang === 'zh' ? virtueInfo.desc_zh : virtueInfo.desc_en}
           </p>
           <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-faint)' }}>
-            {filtered.length} {t.shop.results}
+            {displayTotal} {t.shop.results}
           </div>
         </div>
       ) : (
@@ -208,7 +316,7 @@ export default function HomeShop({
             {t.shop.title}
           </h2>
           <div style={{ marginTop: 12, fontSize: 13, color: 'var(--text-muted)' }}>
-            {filtered.length} {t.shop.results}
+            {displayTotal} {t.shop.results}
           </div>
         </div>
       )}
@@ -230,6 +338,7 @@ export default function HomeShop({
         }}>
           <Link
             href="/shop"
+            prefetch={false}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -257,6 +366,7 @@ export default function HomeShop({
               <Link
                 key={v.slug}
                 href={`/shop/${v.slug}`}
+                prefetch={false}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -297,7 +407,7 @@ export default function HomeShop({
             hasActiveFilters={!!hasActiveFilters}
             clearAll={clearAllFilters}
             currentSlug={currentSlug}
-            totalProducts={products.length}
+            totalProducts={sidebarTotalProducts}
           />
         </aside>
 
@@ -382,7 +492,13 @@ export default function HomeShop({
           )}
 
           {/* Results */}
-          {filtered.length === 0 ? (
+          {catalogLoading && pageItems.length === 0 ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }} data-grid='products'>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="skeleton" style={{ height: 300, borderRadius: 'var(--radius-lg)' }} />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="empty-state animate-fade-in">
               <div className="icon" style={{ display: 'flex', justifyContent: 'center', color: 'var(--gold)' }}><IcoSearch size={56} /></div>
               <h3 className="serif" style={{ fontSize: 20, marginBottom: 8, color: 'var(--text)' }}>
@@ -422,7 +538,7 @@ export default function HomeShop({
               )}
 
               <div className="serif" style={{ textAlign: 'center', fontSize: 11, color: 'var(--text-muted)', marginTop: 16 }}>
-                {t.shop.showing} {start + 1}–{Math.min(start + PER_PAGE, filtered.length)} {t.shop.of} {filtered.length}
+                {t.shop.showing} {start + 1}–{Math.min(start + PER_PAGE, displayTotal)} {t.shop.of} {displayTotal}
               </div>
             </>
           )}
@@ -456,14 +572,14 @@ export default function HomeShop({
               hasActiveFilters={!!hasActiveFilters}
               clearAll={clearAllFilters}
               currentSlug={currentSlug}
-              totalProducts={products.length}
+              totalProducts={sidebarTotalProducts}
             />
             <button
               onClick={() => setMobileFilterOpen(false)}
               className="btn-gold"
               style={{ marginTop: 20, width: '100%' }}
             >
-              {lang === 'th' ? `แสดง ${filtered.length} รายการ` : lang === 'zh' ? `显示 ${filtered.length} 件` : `Show ${filtered.length} results`}
+              {lang === 'th' ? `แสดง ${displayTotal} รายการ` : lang === 'zh' ? `显示 ${displayTotal} 件` : `Show ${displayTotal} results`}
             </button>
           </aside>
         </>
@@ -506,6 +622,7 @@ function FilterPanel({
               <Link
                 key={v.slug}
                 href={`/shop/${v.slug}`}
+                prefetch={false}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -536,7 +653,7 @@ function FilterPanel({
           {t.shop.category}
         </h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Link href="/shop" style={{
+          <Link href="/shop" prefetch={false} style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '6px 8px', borderRadius: 6, textDecoration: 'none', fontSize: 13,
             background: !currentSlug ? 'var(--gold-faint, #F4EFE5)' : 'transparent',
@@ -550,7 +667,7 @@ function FilterPanel({
             const count = counts.get(nameTh);
             const isActive = currentSlug === slug;
             return (
-              <Link key={slug} href={`/shop/${slug}`} style={{
+              <Link key={slug} href={`/shop/${slug}`} prefetch={false} style={{
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 padding: '6px 8px', borderRadius: 6, textDecoration: 'none', fontSize: 13,
                 background: isActive ? 'var(--gold-faint, #F4EFE5)' : 'transparent',

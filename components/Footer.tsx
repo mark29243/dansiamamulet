@@ -86,19 +86,19 @@ export default function Footer() {
           </div>
 
           <FooterCol title={lang === 'th' ? 'สินค้า' : lang === 'zh' ? '商品' : 'Shop'}>
-            <li><Link href="/shop">{t.shop.all}</Link></li>
-            <li><Link href="/shop">{t.shop.instock}</Link></li>
-            <li><Link href="/shop">{t.shop.category}</Link></li>
-            <li><Link href="/blog">{lang === 'th' ? 'ความรู้พระเครื่อง' : lang === 'zh' ? '佛牌知识' : 'Blog'}</Link></li>
+            <li><Link href="/shop" prefetch={false}>{t.shop.all}</Link></li>
+            <li><Link href="/shop" prefetch={false}>{t.shop.instock}</Link></li>
+            <li><Link href="/shop" prefetch={false}>{t.shop.category}</Link></li>
+            <li><Link href="/blog" prefetch={false}>{lang === 'th' ? 'ความรู้พระเครื่อง' : lang === 'zh' ? '佛牌知识' : 'Blog'}</Link></li>
           </FooterCol>
 
           <FooterCol title={lang === 'th' ? 'บริการ' : lang === 'zh' ? '服务' : 'Service'}>
-            <li><Link href="/about">{lang === 'th' ? 'เกี่ยวกับเรา' : lang === 'zh' ? '关于我们' : 'About Us'}</Link></li>
-            <li><Link href="/faq">{lang === 'th' ? 'คำถามที่พบบ่อย' : lang === 'zh' ? '常见问题' : 'FAQ'}</Link></li>
-            <li><Link href="/shipping">{lang === 'th' ? 'การจัดส่ง' : lang === 'zh' ? '配送信息' : 'Shipping'}</Link></li>
-            <li><Link href="/payment">{lang === 'th' ? 'วิธีชำระเงิน' : lang === 'zh' ? '支付方式' : 'Payment'}</Link></li>
-            <li><Link href="/returns">{lang === 'th' ? 'คืนสินค้า' : lang === 'zh' ? '退货' : 'Returns'}</Link></li>
-            <li><Link href="/track">{lang === 'th' ? 'ติดตามพัสดุ' : lang === 'zh' ? '追踪订单' : 'Track Order'}</Link></li>
+            <li><Link href="/about" prefetch={false}>{lang === 'th' ? 'เกี่ยวกับเรา' : lang === 'zh' ? '关于我们' : 'About Us'}</Link></li>
+            <li><Link href="/faq" prefetch={false}>{lang === 'th' ? 'คำถามที่พบบ่อย' : lang === 'zh' ? '常见问题' : 'FAQ'}</Link></li>
+            <li><Link href="/shipping" prefetch={false}>{lang === 'th' ? 'การจัดส่ง' : lang === 'zh' ? '配送信息' : 'Shipping'}</Link></li>
+            <li><Link href="/payment" prefetch={false}>{lang === 'th' ? 'วิธีชำระเงิน' : lang === 'zh' ? '支付方式' : 'Payment'}</Link></li>
+            <li><Link href="/returns" prefetch={false}>{lang === 'th' ? 'คืนสินค้า' : lang === 'zh' ? '退货' : 'Returns'}</Link></li>
+            <li><Link href="/track" prefetch={false}>{lang === 'th' ? 'ติดตามพัสดุ' : lang === 'zh' ? '追踪订单' : 'Track Order'}</Link></li>
           </FooterCol>
 
           <FooterCol title="Contact">

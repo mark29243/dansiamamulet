@@ -76,9 +76,9 @@ export default function BlogPostClient({ post }: BlogPostProps) {
     <div className="container" style={{ padding: '32px 24px 80px', maxWidth: 760 }}>
       {/* Breadcrumb */}
       <nav className="breadcrumb" style={{ marginBottom: 24 }}>
-        <Link href="/">{t.blog.home}</Link>
+        <Link href="/" prefetch={false}>{t.blog.home}</Link>
         <span className="breadcrumb-sep">/</span>
-        <Link href="/blog">{t.blog.blog}</Link>
+        <Link href="/blog" prefetch={false}>{t.blog.blog}</Link>
         <span className="breadcrumb-sep">/</span>
         <span style={{ color: 'var(--text)' }}>{displayTitle}</span>
       </nav>
@@ -173,7 +173,7 @@ export default function BlogPostClient({ post }: BlogPostProps) {
 
       {/* Back */}
       <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--cream-dark)' }}>
-        <Link href="/blog" className="btn-outline" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+        <Link href="/blog" prefetch={false} className="btn-outline" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           {t.blog.back}
         </Link>
       </div>

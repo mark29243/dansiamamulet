@@ -1,6 +1,7 @@
 import { createPublicClient } from '@/lib/supabase/server';
 import type { Metadata } from 'next';
 import type { Product } from '@/lib/types';
+import { INITIAL_PAGE_SIZE, computeCategoryCounts, computeMaxPriceBaht, toSlimProduct } from '@/lib/shop-data';
 import HomeShop from '../HomeShop';
 
 // ISR: Cache shop page on Edge CDN for 24 hours to maximize performance & save Vercel CPU quota
@@ -23,14 +24,24 @@ async function getProducts(): Promise<Product[]> {
   const supabase = createPublicClient();
   const { data } = await supabase
     .from('products')
-    .select('id, slug, name, name_th, name_zh, category, price, sale_price, stock, short, images, is_featured')
+    .select('id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at')
     .eq('published', true)
     .order('stock', { ascending: false })
     .order('id', { ascending: true });
-  return (data ?? []) as Product[];
+  return (data ?? []) as unknown as Product[];
 }
 
 export default async function ShopPage() {
   const products = await getProducts();
-  return <HomeShop products={products} />;
+  const categoryCounts = computeCategoryCounts(products);
+  const maxPrice = computeMaxPriceBaht(products);
+  const initialProducts = products.slice(0, INITIAL_PAGE_SIZE).map(toSlimProduct);
+  return (
+    <HomeShop
+      products={initialProducts}
+      initialTotalCount={products.length}
+      initialCategoryCounts={categoryCounts}
+      initialMaxPrice={maxPrice}
+    />
+  );
 }

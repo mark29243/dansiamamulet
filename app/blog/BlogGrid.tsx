@@ -47,7 +47,7 @@ export default function BlogGrid({ posts }: { posts: BlogPost[] }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
       {posts.map((post) => (
-        <Link key={post.id} href={`/blog/${post.slug}?lang=${lang}`} style={{ textDecoration: 'none' }}>
+        <Link key={post.id} href={`/blog/${post.slug}`} prefetch={false} style={{ textDecoration: 'none' }}>
           <article className="card blog-card animate-fade-in" style={{ overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column' }}>
             {/* Cover */}
             <div style={{ height: 210, background: 'var(--cream-dark)', overflow: 'hidden', flexShrink: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

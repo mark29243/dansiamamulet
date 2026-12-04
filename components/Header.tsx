@@ -140,16 +140,17 @@ export default function Header() {
 
         {/* Desktop nav */}
         <nav className="desktop-nav" style={{ display: 'flex', gap: 24, alignItems: 'center', flex: 1 }}>
-          <Link href="/" style={navLinkStyle}>{t.nav.home}</Link>
-          <Link href="/shop" style={navLinkStyle}>{t.nav.shop}</Link>
-          <Link href="/about" style={navLinkStyle}>{t.nav.about}</Link>
-          <Link href="/faq" style={navLinkStyle}>FAQ</Link>
-          <Link href="/blog" style={navLinkStyle}>{lang === 'th' ? 'บทความ' : lang === 'zh' ? '文章' : 'Blog'}</Link>
+          <Link href="/" prefetch={false} style={navLinkStyle}>{t.nav.home}</Link>
+          <Link href="/shop" prefetch={false} style={navLinkStyle}>{t.nav.shop}</Link>
+          <Link href="/about" prefetch={false} style={navLinkStyle}>{t.nav.about}</Link>
+          <Link href="/faq" prefetch={false} style={navLinkStyle}>FAQ</Link>
+          <Link href="/blog" prefetch={false} style={navLinkStyle}>{lang === 'th' ? 'บทความ' : lang === 'zh' ? '文章' : 'Blog'}</Link>
         </nav>
 
         {/* Logo center */}
         <Link
           href="/"
+          prefetch={false}
           className="header-logo-link"
           style={{ textAlign: 'center', flex: '0 1 auto', minWidth: 0, transition: 'transform 0.2s' }}
           aria-label="Dan Siam Amulets — Home"
@@ -180,6 +181,7 @@ export default function Header() {
         <div className="header-right-actions" style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 1, justifyContent: 'flex-end', flexShrink: 0 }}>
           <Link
             href="/search"
+            prefetch={false}
             aria-label="Search"
             style={{ color: 'var(--gold)', padding: '8px 6px', opacity: 0.8, display: 'flex', alignItems: 'center' }}
           >
@@ -187,6 +189,7 @@ export default function Header() {
           </Link>
           <Link
             href="/wishlist"
+            prefetch={false}
             aria-label={`${t.nav.wishlist}${wishCount > 0 ? ` (${wishCount})` : ''}`}
             style={{ position: 'relative', color: 'var(--gold)', padding: '8px 6px', display: 'flex', alignItems: 'center', opacity: wishCount > 0 ? 1 : 0.7 }}
           >
@@ -200,16 +203,17 @@ export default function Header() {
             )}
           </Link>
           {userEmail ? (
-            <Link href="/orders" style={{ ...navLinkStyle, fontSize: 11, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }} className="hide-mobile" title={userEmail}>
+            <Link href="/orders" prefetch={false} style={{ ...navLinkStyle, fontSize: 11, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }} className="hide-mobile" title={userEmail}>
               <IcoUser size={14} /> {userEmail.split('@')[0]}
             </Link>
           ) : (
-            <Link href="/signin" style={{ ...navLinkStyle, fontSize: 11 }} className="hide-mobile">
+            <Link href="/signin" prefetch={false} style={{ ...navLinkStyle, fontSize: 11 }} className="hide-mobile">
               {t.nav.signin}
             </Link>
           )}
           <Link
             href="/cart"
+            prefetch={false}
             aria-label={`${t.nav.cart} (${count})`}
             style={{
               position: 'relative',
@@ -291,6 +295,7 @@ export default function Header() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               onClick={() => setDrawerOpen(false)}
               style={{
                 padding: '14px 12px',

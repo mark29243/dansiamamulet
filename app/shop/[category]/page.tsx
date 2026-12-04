@@ -2,6 +2,7 @@ import { createPublicClient } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import type { Product } from '@/lib/types';
+import { INITIAL_PAGE_SIZE, computeCategoryCounts, computeMaxPriceBaht, toSlimProduct } from '@/lib/shop-data';
 import { VIRTUES, isVirtueSlug, filterProductsByVirtue } from '@/lib/virtues';
 import HomeShop from '../../HomeShop';
 
@@ -243,15 +244,18 @@ export default async function CategoryPage({ params }: { params: { category: str
   if (!isVirtue && (!meta || !catTh)) notFound();
 
   const supabase = createPublicClient();
-  // Get all products with only required display columns (saves egress)
+  // Select description fields only when needed for virtue matching (saves Supabase egress & ISR memory)
+  const selectCols = isVirtue
+    ? 'id, slug, name, name_th, category, price, sale_price, stock, description, description_th, images, is_featured, created_at'
+    : 'id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at';
   const { data: rawProducts } = await supabase
     .from('products')
-    .select('id, slug, name, name_th, name_zh, category, price, sale_price, stock, short, description, description_th, images, is_featured')
+    .select(selectCols)
     .eq('published', true)
     .order('stock', { ascending: false })
     .order('id', { ascending: true });
 
-  const allProducts = (rawProducts ?? []) as Product[];
+  const allProducts = (rawProducts ?? []) as unknown as Product[];
   const products = isVirtue
     ? filterProductsByVirtue(allProducts, slug)
     : allProducts.filter(p => p.category?.toLowerCase().includes((catTh ?? '').toLowerCase()));
@@ -260,16 +264,9 @@ export default async function CategoryPage({ params }: { params: { category: str
   const titleName = isVirtue ? virtue!.en : meta!.en;
   const descText = isVirtue ? virtue!.desc_en : meta!.desc_en;
 
-  const stripDescriptions = (list: Product[]): Product[] =>
-    list.map(({ description: _d, description_th: _dt, ...rest }) => ({
-      ...rest,
-      description: null,
-      description_th: null,
-    }));
-
-  const clientProducts = isVirtue
-    ? stripDescriptions(products)
-    : stripDescriptions(allProducts);
+  const categoryCounts = computeCategoryCounts(allProducts);
+  const maxPrice = computeMaxPriceBaht(products);
+  const initialProducts = products.slice(0, INITIAL_PAGE_SIZE).map(toSlimProduct);
 
   const itemListJsonLd = {
     '@context': 'https://schema.org',
@@ -307,11 +304,15 @@ export default async function CategoryPage({ params }: { params: { category: str
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
       />
       <HomeShop
-        products={clientProducts}
+        products={initialProducts}
         defaultCategory={isVirtue ? undefined : (catTh ?? undefined)}
         currentSlug={slug}
         virtueInfo={virtue ?? undefined}
         preFilteredByVirtue={isVirtue}
+        initialTotalCount={products.length}
+        initialCategoryCounts={categoryCounts}
+        initialMaxPrice={maxPrice}
+        virtueProductIds={isVirtue ? products.map((p) => p.id) : undefined}
       />
     </>
   );
