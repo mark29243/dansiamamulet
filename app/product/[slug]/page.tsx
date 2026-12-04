@@ -7,6 +7,51 @@ import ViewTracker from './ViewTracker';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
 
+const SHIPPING_COUNTRIES = [
+  'TH', 'SG', 'MY', 'HK', 'TW', 'CN', 'KR', 'VN', 'ID', 'PH', 'JP',
+  'GB', 'FR', 'NZ', 'AU', 'DE', 'NL', 'IT', 'ES', 'CA',
+];
+
+const INTL_SHIPPING_BANDS: Array<{ countries: string[]; rate: string }> = [
+  { countries: ['SG', 'MY', 'HK', 'TW', 'CN', 'KR', 'VN', 'ID', 'PH'], rate: '175' },
+  { countries: ['JP'], rate: '189' },
+  { countries: ['GB', 'FR', 'NZ'], rate: '239' },
+  { countries: ['AU'], rate: '250' },
+  { countries: ['DE', 'NL'], rate: '260' },
+  { countries: ['IT', 'ES', 'CA'], rate: '290' },
+];
+
+/** Build an OfferShippingDetails JSON-LD entry aligned with lib/shipping.ts rates. */
+function buildShippingDetail(countries: string[], rate: string, minTransit: number, maxTransit: number) {
+  return {
+    '@type': 'OfferShippingDetails',
+    shippingRate: {
+      '@type': 'MonetaryAmount',
+      value: rate,
+      currency: 'THB',
+    },
+    shippingDestination: {
+      '@type': 'DefinedRegion',
+      addressCountry: countries,
+    },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: {
+        '@type': 'QuantitativeValue',
+        minValue: 1,
+        maxValue: 2,
+        unitCode: 'DAY',
+      },
+      transitTime: {
+        '@type': 'QuantitativeValue',
+        minValue: minTransit,
+        maxValue: maxTransit,
+        unitCode: 'DAY',
+      },
+    },
+  };
+}
+
 // ISR: Cache product page for 60 seconds on CDN to prevent crawler query storms
 export const revalidate = 86400; // 24 hours (served from Vercel Edge CDN)
 
@@ -88,38 +133,15 @@ export default async function ProductPage({ params }: { params: { slug: string }
       priceValidUntil: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       hasMerchantReturnPolicy: {
         '@type': 'MerchantReturnPolicy',
-        applicableCountry: 'WW',
+        applicableCountry: SHIPPING_COUNTRIES,
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
         merchantReturnDays: 14,
         returnMethod: 'https://schema.org/ReturnByMail',
       },
-      shippingDetails: {
-        '@type': 'OfferShippingDetails',
-        shippingRate: {
-          '@type': 'MonetaryAmount',
-          value: '0',
-          currency: 'THB',
-        },
-        shippingDestination: {
-          '@type': 'DefinedRegion',
-          addressCountry: ['TH', 'SG', 'MY', 'US', 'GB', 'CN', 'HK', 'TW', 'AU', 'EU'],
-        },
-        deliveryTime: {
-          '@type': 'ShippingDeliveryTime',
-          handlingTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 1,
-            maxValue: 2,
-            unitCode: 'DAY',
-          },
-          transitTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 3,
-            maxValue: 7,
-            unitCode: 'DAY',
-          },
-        },
-      },
+      shippingDetails: [
+        buildShippingDetail(['TH'], price >= 1000 ? '0' : '50', 1, 3),
+        ...INTL_SHIPPING_BANDS.map((b) => buildShippingDetail(b.countries, b.rate, 7, 15)),
+      ],
     },
     category: p.category,
     inLanguage: ['en', 'th', 'zh'],

@@ -31,13 +31,19 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const post = await getBlogPost(params.slug);
   if (!post) notFound();
 
-  const title = post.title_th || post.title;
-  const desc  = post.excerpt_th || post.excerpt || '';
+  const enTitle = post.title?.trim() || '';
+  const thTitle = post.title_th?.trim() || '';
+  const title = enTitle && thTitle && enTitle.length + thTitle.length + 3 <= 110
+    ? `${enTitle} · ${thTitle}`
+    : (enTitle || thTitle);
+  const desc = (post.excerpt?.trim() || post.excerpt_th?.trim() || '').slice(0, 160);
   const canonicalUrl = `${siteUrl}/blog/${params.slug}`;
 
   return {
     title,
     description: desc,
+    keywords: [enTitle, thTitle, post.title_zh, post.category, 'Thai amulet', 'พระเครื่อง']
+      .filter((v): v is string => Boolean(v && v.trim())),
     alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${title} · Dan Siam Amulets`,

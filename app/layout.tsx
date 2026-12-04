@@ -27,12 +27,6 @@ export const metadata: Metadata = {
   },
   alternates: {
     canonical: siteUrl,
-    languages: {
-      'x-default': siteUrl,
-      'en': siteUrl,
-      'th': siteUrl,
-      'zh-Hans': siteUrl,
-    },
   },
   openGraph: {
     type: 'website',

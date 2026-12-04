@@ -188,20 +188,14 @@ export async function generateMetadata({ params }: { params: { category: string 
     const v = VIRTUES[slug];
     const canonicalUrl = `${siteUrl}/shop/${slug}`;
     return {
-      title: `${v.en} · ${v.th} | Dan Siam Amulets`,
+      title: `${v.en} · ${v.th}`,
       description: v.desc_en,
       keywords: v.keywords,
       alternates: {
         canonical: canonicalUrl,
-        languages: {
-          'x-default': canonicalUrl,
-          'en': canonicalUrl,
-          'th': canonicalUrl,
-          'zh-Hans': canonicalUrl,
-        },
       },
       openGraph: {
-        title: `${v.en} · ${v.th} | Dan Siam Amulets`,
+        title: `${v.en} · ${v.th} · Dan Siam Amulets`,
         description: v.desc_en,
         url: canonicalUrl,
         type: 'website',
@@ -213,20 +207,14 @@ export async function generateMetadata({ params }: { params: { category: string 
   if (!meta) return {};
   const canonicalUrl = `${siteUrl}/shop/${params.category}`;
   return {
-    title: `${meta.en} · Thai Amulets | Dan Siam Amulets`,
+    title: `${meta.en} · ${meta.th}`,
     description: meta.desc_en,
     keywords: meta.keywords,
     alternates: {
       canonical: canonicalUrl,
-      languages: {
-        'x-default': canonicalUrl,
-        'en': canonicalUrl,
-        'th': canonicalUrl,
-        'zh-Hans': canonicalUrl,
-      },
     },
     openGraph: {
-      title: `${meta.en} | Dan Siam Amulets`,
+      title: `${meta.en} · ${meta.th} · Dan Siam Amulets`,
       description: meta.desc_en,
       url: canonicalUrl,
       type: 'website',
