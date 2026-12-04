@@ -258,7 +258,12 @@ export default async function CategoryPage({ params }: { params: { category: str
   const allProducts = (rawProducts ?? []) as unknown as Product[];
   const products = isVirtue
     ? filterProductsByVirtue(allProducts, slug)
-    : allProducts.filter(p => p.category?.toLowerCase().includes((catTh ?? '').toLowerCase()));
+    : allProducts.filter(p =>
+        (p.category ?? '')
+          .split(',')
+          .map(c => c.trim())
+          .includes(catTh ?? '')
+      );
 
   const canonicalUrl = `${siteUrl}/shop/${slug}`;
   const titleName = isVirtue ? virtue!.en : meta!.en;
