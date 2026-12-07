@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/components/LangProvider';
@@ -9,15 +9,29 @@ import { useToast } from '@/components/ToastProvider';
 import { getDict } from '@/lib/i18n';
 import { IcoLock, IcoMail, IcoCheck } from '@/components/icons';
 
+function getSafeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return null;
+  }
+  return raw;
+}
+
 export default function SignInContent() {
   const { lang } = useLang();
   const { toast } = useToast();
   const t = getDict(lang);
-  const router = useRouter();
+  const sp = useSearchParams();
+  const authError = sp.get('error');
+  const safeNext = getSafeNext(sp.get('next'));
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const callbackUrl = () =>
+    safeNext
+      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+      : `${window.location.origin}/auth/callback`;
 
   async function signInWithGoogle() {
     setLoading(true);
@@ -25,7 +39,7 @@ export default function SignInContent() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: callbackUrl(),
       },
     });
     if (error) {
@@ -40,10 +54,10 @@ export default function SignInContent() {
     setLoading(true);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOtp({
-      email,
+      email: email.trim(),
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: callbackUrl(),
       },
     });
     setLoading(false);
@@ -51,7 +65,12 @@ export default function SignInContent() {
       toast(error.message, 'error');
     } else {
       setSent(true);
-      toast(lang === 'th' ? 'ส่งรหัสแล้ว เช็ค Gmail ครับ' : 'Code sent! Check your email', 'success');
+      toast(
+        lang === 'th' ? 'ส่งรหัสแล้ว เช็คอีเมลครับ'
+          : lang === 'zh' ? '验证码已发送，请查收邮箱'
+          : 'Code sent! Check your email',
+        'success'
+      );
     }
   }
 
@@ -61,7 +80,7 @@ export default function SignInContent() {
     setLoading(true);
     const supabase = createClient();
     const { data, error } = await supabase.auth.verifyOtp({
-      email,
+      email: email.trim(),
       token: otp,
       type: 'email',
     });
@@ -69,7 +88,11 @@ export default function SignInContent() {
     if (error) {
       toast(error.message, 'error');
     } else {
-      toast(lang === 'th' ? 'เข้าสู่ระบบสำเร็จ!' : 'Signed in!', 'success');
+      toast(lang === 'th' ? 'เข้าสู่ระบบสำเร็จ!' : lang === 'zh' ? '登录成功！' : 'Signed in!', 'success');
+      if (safeNext) {
+        window.location.href = safeNext;
+        return;
+      }
       const uid = data.user?.id;
       if (uid) {
         const { data: adminRow } = await supabase.from('admins').select('user_id').eq('user_id', uid).maybeSingle();
@@ -79,6 +102,14 @@ export default function SignInContent() {
       }
     }
   }
+
+  const errorBannerText = authError
+    ? lang === 'th'
+      ? 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้งหรือใช้อีเมล OTP'
+      : lang === 'zh'
+        ? '登录失败或已取消，请重试或使用邮箱验证码登录'
+        : 'Sign-in failed or expired. Please try again or use Email OTP.'
+    : null;
 
   return (
     <div className="container animate-fade-in" style={{ padding: '40px 24px 80px', maxWidth: 440 }}>
@@ -94,6 +125,24 @@ export default function SignInContent() {
         <h1 className="serif" style={{ fontSize: 24, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>
           {t.nav.signin}
         </h1>
+        {errorBannerText && (
+          <div
+            role="alert"
+            style={{
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#991b1b',
+              borderRadius: 8,
+              padding: '10px 12px',
+              fontSize: 13,
+              marginTop: 10,
+              marginBottom: 8,
+              lineHeight: 1.5,
+            }}
+          >
+            {errorBannerText}
+          </div>
+        )}
         {!sent ? (
           <>
             <button
@@ -156,7 +205,7 @@ export default function SignInContent() {
                 placeholder="you@example.com"
               />
               <button type="submit" disabled={loading} className="btn-gold" style={{ width: '100%', marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                {loading ? <><span className="spinner" /> {lang === 'th' ? 'กำลังส่ง...' : 'Sending...'}</> : (
+                {loading ? <><span className="spinner" /> {lang === 'th' ? 'กำลังส่ง...' : lang === 'zh' ? '发送中...' : 'Sending...'}</> : (
                   <><IcoMail size={14} /> {lang === 'th' ? 'ส่งรหัส OTP' : lang === 'zh' ? '发送验证码' : 'Send OTP Code'}</>
                 )}
               </button>
@@ -165,10 +214,10 @@ export default function SignInContent() {
         ) : (
           <>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8, lineHeight: 1.6 }}>
-              {lang === 'th' ? `ส่งรหัส 6 หลักไปที่ ${email} แล้วครับ` : `6-digit code sent to ${email}`}
+              {lang === 'th' ? `ส่งรหัส 6 หลักไปที่ ${email} แล้วครับ` : lang === 'zh' ? `6位验证码已发送至 ${email}` : `6-digit code sent to ${email}`}
             </p>
             <p style={{ fontSize: 12, color: 'var(--jade)', marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <IcoMail size={13} /> {lang === 'th' ? 'เช็ค Gmail แล้วใส่รหัสด้านล่าง' : 'Check your email and enter the code below'}
+              <IcoMail size={13} /> {lang === 'th' ? 'เช็คอีเมล แล้วใส่รหัสด้านล่าง' : lang === 'zh' ? '请查收邮件并在下方输入验证码' : 'Check your email and enter the code below'}
             </p>
             <form onSubmit={verifyOtp} style={{ textAlign: 'left' }}>
               <label className="label">
@@ -187,18 +236,18 @@ export default function SignInContent() {
                 style={{ fontSize: 24, letterSpacing: 6, textAlign: 'center' }}
               />
               <button type="submit" disabled={loading || otp.length < 6} className="btn-gold" style={{ width: '100%', marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                {loading ? <><span className="spinner" /> {lang === 'th' ? 'กำลังตรวจสอบ...' : 'Verifying...'}</> : (
+                {loading ? <><span className="spinner" /> {lang === 'th' ? 'กำลังตรวจสอบ...' : lang === 'zh' ? '验证中...' : 'Verifying...'}</> : (
                   <><IcoCheck size={14} /> {lang === 'th' ? 'เข้าสู่ระบบ' : lang === 'zh' ? '登录' : 'Sign In'}</>
                 )}
               </button>
             </form>
             <button onClick={() => { setSent(false); setOtp(''); }} className="btn-text" style={{ marginTop: 12 }}>
-              {lang === 'th' ? '← ใช้อีเมลอื่น' : '← Use different email'}
+              {lang === 'th' ? '← ใช้อีเมลอื่น' : lang === 'zh' ? '← 使用其他邮箱' : '← Use different email'}
             </button>
           </>
         )}
         <p style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 24, lineHeight: 1.6 }}>
-          {lang === 'th' ? 'ไม่ต้องสมัครก็ซื้อได้' : 'You can also shop without an account'}<br />
+          {lang === 'th' ? 'ไม่ต้องสมัครก็ซื้อได้' : lang === 'zh' ? '无需注册即可下单' : 'You can also shop without an account'}<br />
           <Link href="/shop" style={{ color: 'var(--gold-dark)' }}>→ {t.cart.browseShop}</Link>
         </p>
       </div>

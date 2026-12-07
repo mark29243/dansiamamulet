@@ -7,8 +7,8 @@ import SafeImage from '@/components/SafeImage';
 import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';
 import { useToast } from '@/components/ToastProvider';
-import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { getDict, getCatName } from '@/lib/i18n';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { IcoSearch, IcoAmulet, IcoShop } from '@/components/icons';
 
 type Result = {
@@ -23,6 +23,7 @@ function SearchContent() {
   const sp = useSearchParams();
   const router = useRouter();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { add } = useCart();
   const { toast } = useToast();
   const t = getDict(lang);
@@ -33,35 +34,71 @@ function SearchContent() {
   const [searched, setSearched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout>();
+  const abortRef = useRef<AbortController | null>(null);
+  const lastSearchedRef = useRef<string>('');
 
   const doSearch = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); setSearched(false); return; }
+    const trimmed = q.trim();
+    abortRef.current?.abort();
+    lastSearchedRef.current = trimmed;
+    if (!trimmed) {
+      setResults([]);
+      setSearched(false);
+      setLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setLoading(true);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=48`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=48`, { signal: ctrl.signal });
       const data = await res.json();
-      setResults(data.results ?? []);
-    } catch {
-      setResults([]);
+      if (!ctrl.signal.aborted) {
+        setResults(data.results ?? []);
+        setSearched(true);
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
+        setResults([]);
+        setSearched(true);
+      }
     } finally {
-      setLoading(false);
-      setSearched(true);
+      if (!ctrl.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const initial = sp.get('q') ?? '';
-    if (initial) { setQuery(initial); doSearch(initial); }
+    const initial = (sp.get('q') ?? '').trim();
+    if (!initial) {
+      if (lastSearchedRef.current !== '') {
+        setQuery('');
+        doSearch('');
+      }
+    } else if (initial !== lastSearchedRef.current) {
+      setQuery(sp.get('q') ?? '');
+      doSearch(initial);
+    }
     inputRef.current?.focus();
   }, [sp, doSearch]);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(debounceRef.current);
+      abortRef.current?.abort();
+    };
+  }, []);
 
   function handleChange(v: string) {
     setQuery(v);
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       doSearch(v);
-      const params = new URLSearchParams(v ? { q: v } : {});
-      router.replace(`/search?${params}`, { scroll: false });
+      const trimmed = v.trim();
+      const params = new URLSearchParams(trimmed ? { q: trimmed } : {});
+      const qs = params.toString();
+      router.replace(qs ? `/search?${qs}` : '/search', { scroll: false });
     }, 350);
   }
 
@@ -188,7 +225,7 @@ function SearchContent() {
             {results.map((p) => {
               const price = p.sale_price ?? p.price;
               const hasDiscount = p.sale_price !== null && p.sale_price < p.price;
-              const displayName = lang === 'th' ? (p.name_th || p.name) : p.name;
+              const displayName = lang === 'th' ? (p.name_th || p.name) : lang === 'zh' ? (p.name_zh || p.name) : p.name;
               return (
                 <Link key={p.id} href={`/product/${p.slug}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                   <article
@@ -213,7 +250,7 @@ function SearchContent() {
                     </div>
                     <div style={{ padding: 14, flex: 1, display: 'flex', flexDirection: 'column' }}>
                       <div className="serif" style={{ fontSize: 9, color: 'var(--gold-dark)', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 5 }}>
-                        {p.category}
+                        {getCatName(p.category, lang)}
                       </div>
                       <h3 className="serif" style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4, marginBottom: 10, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: 37 }}>
                         {displayName}

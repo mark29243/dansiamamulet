@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';
 import { trackPurchase } from '@/lib/gtm';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { IcoMobile, IcoMoney, IcoUpload, IcoWarning, IcoCheck } from '@/components/icons';
 
 const ALIPAY_NAME = process.env.NEXT_PUBLIC_ALIPAY_NAME || 'jacky(* JARUN)';
@@ -14,6 +14,7 @@ const ALIPAY_NAME = process.env.NEXT_PUBLIC_ALIPAY_NAME || 'jacky(* JARUN)';
 function AlipayInner() {
   const sp = useSearchParams();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { clear } = useCart();
   const orderId = sp.get('order') ?? '';
   const queryAmount = sp.get('amount') ?? '';

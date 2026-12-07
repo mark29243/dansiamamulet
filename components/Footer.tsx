@@ -11,21 +11,45 @@ export default function Footer() {
   const { toast } = useToast();
   const t = getDict(lang);
   const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
 
-  function handleNewsletter(e: React.FormEvent) {
+  async function handleNewsletter(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || subscribed) return;
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       toast(t.common.invalidEmail, 'error');
       return;
     }
-    setSubscribed(true);
-    toast(lang === 'th' ? 'สมัครรับข่าวสารแล้ว ✓' : lang === 'zh' ? '订阅成功 ✓' : 'Subscribed ✓', 'success');
-    setEmail('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), lang }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(data.error || t.common.error, 'error');
+        return;
+      }
+      setSubscribed(true);
+      toast(
+        data.alreadySubscribed
+          ? (lang === 'th' ? 'อีเมลนี้สมัครรับข่าวสารไว้แล้ว ✓' : lang === 'zh' ? '该邮箱已订阅 ✓' : 'Already subscribed ✓')
+          : (lang === 'th' ? 'สมัครรับข่าวสารแล้ว ✓' : lang === 'zh' ? '订阅成功 ✓' : 'Subscribed ✓'),
+        'success'
+      );
+      setEmail('');
+    } catch {
+      toast(t.common.error, 'error');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <footer style={{ background: 'var(--deep)', color: '#4A3820', paddingTop: 48, width: '100%', maxWidth: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}>
+    <footer style={{ background: 'var(--deep)', color: '#4A3820', paddingTop: 48, width: '100%', maxWidth: '100%', overflowX: 'clip', boxSizing: 'border-box' }}>
       {/* Newsletter */}
       <div style={{ background: 'var(--deep-light)', padding: '28px 24px', borderBottom: '1px solid #2A1E08', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
@@ -41,7 +65,7 @@ export default function Footer() {
             <input
               type="email" value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder={lang === 'th' ? 'อีเมลของคุณ' : lang === 'zh' ? '您的邮箱' : 'your@email.com'}
-              required disabled={subscribed}
+              required disabled={subscribed || submitting}
               style={{
                 flex: 1, padding: '10px 12px',
                 background: 'rgba(247,240,227,0.05)', border: '1px solid #3A2A10',
@@ -50,8 +74,8 @@ export default function Footer() {
                 borderRadius: 'var(--radius)',
               }}
             />
-            <button type="submit" disabled={subscribed} className="btn-gold" style={{ padding: '10px 18px', fontSize: 12, whiteSpace: 'nowrap' }}>
-              {subscribed ? '✓' : lang === 'th' ? 'สมัคร' : lang === 'zh' ? '订阅' : 'Subscribe'}
+            <button type="submit" disabled={subscribed || submitting} className="btn-gold" style={{ padding: '10px 18px', fontSize: 12, whiteSpace: 'nowrap' }}>
+              {subscribed ? '✓' : submitting ? '…' : lang === 'th' ? 'สมัคร' : lang === 'zh' ? '订阅' : 'Subscribe'}
             </button>
           </form>
         </div>
@@ -159,12 +183,12 @@ function FooterCol({ title, children }: { title: string; children: React.ReactNo
       <div style={{ fontFamily: "'Sarabun', sans-serif", fontSize: 11, fontWeight: 700, color: 'var(--gold-light)', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 12 }}>
         {title}
       </div>
-      <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ul className="footer-links" style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {children}
       </ul>
       <style>{`
-        ul li, ul li a { font-size: 12px; font-family: Sarabun, sans-serif; color: #8A7050; transition: color 0.2s; }
-        ul li:hover, ul li a:hover { color: var(--gold); }
+        .footer-links li, .footer-links li a { font-size: 12px; font-family: Sarabun, sans-serif; color: #8A7050; transition: color 0.2s; }
+        .footer-links li:hover, .footer-links li a:hover { color: var(--gold); }
       `}</style>
     </div>
   );

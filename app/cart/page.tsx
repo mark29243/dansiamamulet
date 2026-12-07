@@ -7,7 +7,7 @@ import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { useToast } from '@/components/ToastProvider';
 import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { IcoCart, IcoShop, IcoTruck, IcoCelebrate, IcoLock, IcoPackage } from '@/components/icons';
 import RecentlyViewedRow from '@/components/RecentlyViewedRow';
 
@@ -16,6 +16,7 @@ const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 — domestic (Thailand) only
 export default function CartPage() {
   const { items, setQty, remove, subtotal, count, clear, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { toast } = useToast();
   const t = getDict(lang);
   const syncedIdsRef = useRef('');

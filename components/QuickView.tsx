@@ -7,14 +7,15 @@ import Link from 'next/link';
 import { useLang } from './LangProvider';
 import { useCart } from './CartProvider';
 import { useToast } from './ToastProvider';
-import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { getDict, getCatName } from '@/lib/i18n';
+import { useFormatPrice } from './CurrencyProvider';
 import { createClient } from '@/lib/supabase/client';
 import WishlistButton from './WishlistButton';
 import type { Product } from '@/lib/types';
 
 export default function QuickView({ product, onClose }: { product: Product | null; onClose: () => void }) {
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { add } = useCart();
   const { toast } = useToast();
   const t = getDict(lang);
@@ -189,7 +190,7 @@ export default function QuickView({ product, onClose }: { product: Product | nul
           {/* Info */}
           <div style={{ padding: 28, display: 'flex', flexDirection: 'column' }}>
             <div className="serif" style={{ fontSize: 10, color: 'var(--gold-dark)', letterSpacing: 3, textTransform: 'uppercase', marginBottom: 8 }}>
-              {product.category}
+              {getCatName(product.category, lang)}
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 16 }}>
               <h2 className="serif" style={{ fontSize: 20, fontWeight: 600, lineHeight: 1.4, color: 'var(--text)', flex: 1 }}>

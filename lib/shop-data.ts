@@ -14,7 +14,7 @@ export function toSlimProduct(p: Partial<Product>): Product {
     slug: p.slug ?? '',
     name: p.name ?? '',
     name_th: p.name_th ?? null,
-    name_zh: null,
+    name_zh: p.name_zh ?? null,
     category: p.category ?? '',
     price: p.price ?? 0,
     sale_price: p.sale_price ?? null,

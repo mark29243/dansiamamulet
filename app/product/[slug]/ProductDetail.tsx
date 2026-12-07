@@ -9,7 +9,7 @@ import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';
 import { useToast } from '@/components/ToastProvider';
 import { getDict, getCatName } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import LocalPrice from '@/components/LocalPrice';
 import type { Product } from '@/lib/types';
 import { IcoSearch, IcoCheck, IcoWarning, IcoCart, IcoShieldCheck, IcoGlobe } from '@/components/icons';
@@ -21,6 +21,7 @@ import { trackViewItem } from '@/lib/gtm';
 export default function ProductDetail({ product: p, related = [] }: { product: Product; related?: Product[] }) {
   const router = useRouter();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { add } = useCart();
   const { toast } = useToast();
   const { add: addToHistory } = useRecentlyViewed();

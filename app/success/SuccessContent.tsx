@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { IcoCheck, IcoMail, IcoWarning } from '@/components/icons';
 import { trackPurchase } from '@/lib/gtm';
 
@@ -18,6 +18,7 @@ function SuccessInner() {
   const sessionId = sp.get('session_id');
   const { clear } = useCart();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const t = getDict(lang);
   const [order, setOrder] = useState<{
     id: string;

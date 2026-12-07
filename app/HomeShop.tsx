@@ -7,7 +7,6 @@ import QuickView from '@/components/QuickView';
 import { useLang } from '@/components/LangProvider';
 import { getDict, getCatName, CAT_SLUG } from '@/lib/i18n';
 import { useCurrency } from '@/components/CurrencyProvider';
-import { formatPrice } from '@/lib/utils';
 import { IcoSearch, IcoFilter } from '@/components/icons';
 import { createClient } from '@/lib/supabase/client';
 import { toSlimProduct } from '@/lib/shop-data';
@@ -28,7 +27,7 @@ async function loadFullCatalogFromSupabase(): Promise<Product[]> {
     for (let from = 0; ; from += pageSize) {
       const { data, error } = await supabase
         .from('products')
-        .select('id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at')
+        .select('id, slug, name, name_th, name_zh, category, price, sale_price, stock, images, is_featured, created_at')
         .eq('published', true)
         .order('stock', { ascending: false })
         .order('id', { ascending: true })
@@ -97,7 +96,7 @@ export default function HomeShop({
   }, []);
   const PER_PAGE = isMobile ? MOBILE_PER_PAGE : DESKTOP_PER_PAGE;
 
-  const CAT_ORDER = ['พระสมเด็จ', 'พระนางพญา', 'พระปิดตา', 'พระนาคปรก', 'พระกริ่ง', 'พระผง', 'พระรอด', 'เหรียญ', 'รูปหล่อ', 'เครื่องราง', 'พระพิฆเนศ', 'หลวงพ่อทวด', 'หลวงปู่โต พรหมรังสี', 'หลวงพ่อคูณ', 'หลวงพ่อเงิน', 'พระเกจิอาจารย์'];
+  const CAT_ORDER = ['พระสมเด็จ', 'พระนางพญา', 'พระปิดตา', 'พระนาคปรก', 'พระกริ่ง', 'พระผง', 'พระรอด', 'เหรียญ', 'เหรียญพระ', 'รูปหล่อ', 'เครื่องราง', 'พระพิฆเนศ', 'หลวงพ่อทวด', 'หลวงปู่โต พรหมรังสี', 'หลวงพ่อคูณ', 'หลวงพ่อเงิน', 'พระเกจิอาจารย์'];
 
   const [fullCatalog, setFullCatalog] = useState<Product[] | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -133,7 +132,10 @@ export default function HomeShop({
   useEffect(() => {
     if (defaultCategory || virtueInfo || typeof window === 'undefined') return;
     const cat = new URLSearchParams(window.location.search).get('category');
-    if (cat) setSelectedCats([cat]);
+    if (cat) {
+      const cats = cat.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 0) setSelectedCats(cats);
+    }
   }, [defaultCategory, virtueInfo]);
 
   // Reset price range when language changes to prevent currency mismatch
@@ -175,32 +177,46 @@ export default function HomeShop({
 
   const maxPrice = useMemo(() => {
     if (!fullCatalog && initialMaxPrice !== undefined) return initialMaxPrice;
-    const src = fullCatalog ?? products;
+    const base = fullCatalog ?? products;
+    const src = defaultCategory
+      ? base.filter((p) => p.category.split(',').map((c) => c.trim()).includes(defaultCategory))
+      : base;
     if (!src.length) return 0;
     return Math.max(...src.map((p) => p.sale_price ?? p.price)) / 100;
-  }, [products, fullCatalog, initialMaxPrice]);
+  }, [products, fullCatalog, initialMaxPrice, defaultCategory]);
 
   // Fetch search results from API when search term changes
   useEffect(() => {
     clearTimeout(debounceRef.current);
-    if (!search.trim()) {
+    const trimmed = search.trim();
+    if (!trimmed) {
       setSearchResults(null);
       setSearchLoading(false);
       return;
     }
+    const ctrl = new AbortController();
     setSearchLoading(true);
     debounceRef.current = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(search.trim())}&limit=100`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=100`, { signal: ctrl.signal });
         const data = await res.json();
-        setSearchResults((data.results ?? []) as Product[]);
-      } catch {
-        setSearchResults([]);
+        if (!ctrl.signal.aborted) {
+          setSearchResults((data.results ?? []) as Product[]);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
+          setSearchResults([]);
+        }
       } finally {
-        setSearchLoading(false);
+        if (!ctrl.signal.aborted) {
+          setSearchLoading(false);
+        }
       }
     }, 400);
-    return () => clearTimeout(debounceRef.current);
+    return () => {
+      clearTimeout(debounceRef.current);
+      ctrl.abort();
+    };
   }, [search]);
 
   const virtueIdSet = useMemo(
@@ -232,7 +248,11 @@ export default function HomeShop({
     });
     if (sort === 'price-asc') r.sort((a, b) => (a.sale_price ?? a.price) - (b.sale_price ?? b.price));
     else if (sort === 'price-desc') r.sort((a, b) => (b.sale_price ?? b.price) - (a.sale_price ?? a.price));
-    else if (sort === 'name') r.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === 'name') {
+      const getName = (p: Product) => (lang === 'th' ? (p.name_th || p.name) : lang === 'zh' ? (p.name_zh || p.name) : p.name);
+      const locale = lang === 'th' ? 'th' : lang === 'zh' ? 'zh' : 'en';
+      r.sort((a, b) => getName(a).localeCompare(getName(b), locale));
+    }
     else if (sort === 'newest') {
       r.sort((a, b) => {
         const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -241,7 +261,7 @@ export default function HomeShop({
       });
     }
     return r;
-  }, [products, fullCatalog, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, virtueIdSet, currencyRate]);
+  }, [products, fullCatalog, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, virtueIdSet, currencyRate, lang]);
 
   useEffect(() => { setPage(1); }, [search, filter, selectedCats, priceRange, sort, virtueInfo]);
 
@@ -254,20 +274,30 @@ export default function HomeShop({
   const sidebarTotalProducts = fullCatalog?.length ?? initialTotalCount ?? products.length;
 
   const pages = Math.max(1, Math.ceil(displayTotal / PER_PAGE));
-  const start = (page - 1) * PER_PAGE;
+  const maxPageForLoaded = filtered.length > 0 ? Math.max(1, Math.ceil(filtered.length / PER_PAGE)) : 1;
+  const effectivePage = !fullCatalog && catalogLoading ? page : Math.min(page, Math.min(pages, maxPageForLoaded));
+  const start = (effectivePage - 1) * PER_PAGE;
   const pageItems = filtered.slice(start, start + PER_PAGE);
 
-  const hasActiveFilters = search || filter !== 'all' || selectedCats.length > 0 || priceRange[1] !== Infinity;
+  useEffect(() => {
+    if (!catalogLoading && page > maxPageForLoaded && filtered.length > 0) {
+      setPage(maxPageForLoaded);
+    }
+  }, [page, maxPageForLoaded, filtered.length, catalogLoading]);
+
+  const extraSelectedCats = defaultCategory ? selectedCats.filter((c) => c !== defaultCategory) : selectedCats;
+  const hasActiveFilters = Boolean(search || filter !== 'all' || extraSelectedCats.length > 0 || priceRange[1] !== Infinity);
 
   function clearAllFilters() {
     setSearch('');
     setFilter('all');
-    setSelectedCats([]);
+    setSelectedCats(defaultCategory ? [defaultCategory] : []);
     setPriceRange([0, Infinity]);
     setSort('default');
   }
 
   function toggleCat(cat: string) {
+    if (defaultCategory && cat === defaultCategory) return;
     setSelectedCats((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
     );
@@ -455,9 +485,9 @@ export default function HomeShop({
               }}
             >
               <IcoFilter size={14} /> {t.shop.filterBy}
-              {(selectedCats.length > 0 || filter !== 'all') && (
+              {(extraSelectedCats.length > 0 || filter !== 'all') && (
                 <span style={{ background: 'var(--gold)', color: 'var(--deep)', borderRadius: 999, padding: '0 7px', fontSize: 10, fontWeight: 600 }}>
-                  {selectedCats.length + (filter !== 'all' ? 1 : 0)}
+                  {extraSelectedCats.length + (filter !== 'all' ? 1 : 0)}
                 </span>
               )}
             </button>
@@ -480,7 +510,7 @@ export default function HomeShop({
           {/* Active filter chips */}
           {hasActiveFilters && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
-              {selectedCats.map((c) => (
+              {extraSelectedCats.map((c) => (
                 <Chip key={c} onRemove={() => toggleCat(c)}>{getCatName(c, lang)}</Chip>
               ))}
               {filter === 'instock' && <Chip onRemove={() => setFilter('all')}>{t.shop.instock}</Chip>}
@@ -492,7 +522,7 @@ export default function HomeShop({
           )}
 
           {/* Results */}
-          {catalogLoading && pageItems.length === 0 ? (
+          {((catalogLoading && pageItems.length === 0) || searchLoading || (Boolean(search.trim()) && searchResults === null)) ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }} data-grid='products'>
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="skeleton" style={{ height: 300, borderRadius: 'var(--radius-lg)' }} />
@@ -520,20 +550,20 @@ export default function HomeShop({
               {/* Pagination */}
               {pages > 1 && (
                 <nav aria-label="Pagination" style={{ display: 'flex', justifyContent: 'center', gap: 6, paddingTop: 40, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <PageBtn disabled={page === 1} onClick={() => { setPage(page - 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Previous page">‹</PageBtn>
+                  <PageBtn disabled={effectivePage === 1} onClick={() => { setPage(effectivePage - 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Previous page">‹</PageBtn>
                   {Array.from({ length: pages }).map((_, i) => {
                     // Show first, last, current and neighbors
-                    if (pages > 7 && i !== 0 && i !== pages - 1 && Math.abs(i + 1 - page) > 1) {
-                      if (i + 1 === page - 2 || i + 1 === page + 2) return <span key={i} style={{ padding: '0 4px', color: 'var(--text-faint)' }}>…</span>;
+                    if (pages > 7 && i !== 0 && i !== pages - 1 && Math.abs(i + 1 - effectivePage) > 1) {
+                      if (i + 1 === effectivePage - 2 || i + 1 === effectivePage + 2) return <span key={i} style={{ padding: '0 4px', color: 'var(--text-faint)' }}>…</span>;
                       return null;
                     }
                     return (
-                      <PageBtn key={i} active={i + 1 === page} onClick={() => { setPage(i + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }}>
+                      <PageBtn key={i} active={i + 1 === effectivePage} onClick={() => { setPage(i + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }}>
                         {i + 1}
                       </PageBtn>
                     );
                   })}
-                  <PageBtn disabled={page === pages} onClick={() => { setPage(page + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Next page">›</PageBtn>
+                  <PageBtn disabled={effectivePage === pages} onClick={() => { setPage(effectivePage + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Next page">›</PageBtn>
                 </nav>
               )}
 

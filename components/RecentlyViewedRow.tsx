@@ -5,7 +5,7 @@ import Link from 'next/link';
 import SafeImage from './SafeImage';
 import { useRecentlyViewed } from './RecentlyViewedProvider';
 import { useLang } from './LangProvider';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from './CurrencyProvider';
 import WishlistButton from './WishlistButton';
 
 type Product = {
@@ -22,6 +22,7 @@ const TITLE: Record<string, string> = {
 export default function RecentlyViewedRow({ excludeId }: { excludeId?: number }) {
   const { ids } = useRecentlyViewed();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -38,7 +39,8 @@ export default function RecentlyViewedRow({ excludeId }: { excludeId?: number })
       .then(r => r.json())
       .then(d => {
         // Keep order matching visibleIds
-        const map = new Map((d as Product[]).map(p => [p.id, p]));
+        const list = (Array.isArray(d) ? d : d?.products ?? []) as Product[];
+        const map = new Map(list.map(p => [p.id, p]));
         setProducts(visibleIds.map(id => map.get(id)!).filter(Boolean));
       })
       .catch(() => {})

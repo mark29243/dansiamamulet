@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import Image from 'next/image';
 import { useLang } from '@/components/LangProvider';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { IcoPackage, IcoTruck, IcoCheck, IcoCelebrate } from '@/components/icons';
 
 type OrderStatus = 'pending' | 'pending_alipay' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'pending_review';
@@ -89,6 +89,7 @@ function statusColor(status: OrderStatus): string {
 
 export default function TrackContent() {
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [orderId, setOrderId] = useState('');

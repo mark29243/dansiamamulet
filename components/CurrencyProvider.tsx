@@ -1,6 +1,8 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { formatPrice as formatPriceWithRates } from '@/lib/utils';
+import type { Lang } from '@/lib/types';
 
 const ENV_CNY = parseFloat(process.env.NEXT_PUBLIC_CNY_RATE || '0');
 const FALLBACK: Record<string, number> = { USD: 0.028, CNY: ENV_CNY > 0 ? ENV_CNY : 0.20 };
@@ -12,10 +14,13 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [rates, setRates] = useState(FALLBACK);
 
   useEffect(() => {
-    if (ENV_CNY > 0) return; // use fixed rate from env var — same as checkout
     fetch('https://open.er-api.com/v6/latest/THB')
       .then((r) => r.json())
-      .then((d) => { if (d?.rates) setRates(d.rates); })
+      .then((d) => {
+        if (d?.rates) {
+          setRates(ENV_CNY > 0 ? { ...d.rates, CNY: ENV_CNY } : d.rates);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -23,6 +28,14 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useCurrency() { return useContext(Ctx); }
+
+export function useFormatPrice() {
+  const { rates } = useCurrency();
+  return useCallback(
+    (satang: number, lang: Lang = 'th') => formatPriceWithRates(satang, lang, rates),
+    [rates]
+  );
+}
 
 export function useLocalPrice(satang: number, lang: string): string {
   const { rates } = useCurrency();

@@ -7,7 +7,8 @@ export const fetchCache = 'force-no-store';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 50);
+  const rawLimit = Number.parseInt(url.searchParams.get('limit') || '20', 10);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20;
 
   const supabase = createAdminClient();
   const { data } = await supabase
@@ -25,7 +26,9 @@ export async function GET(req: Request) {
       rating: r.rating,
       body: r.body,
       created_at: r.created_at,
-      user_email: r.user_email.replace(/^(.).+(@.+)$/, '$1***$2'),
+      user_email: typeof r.user_email === 'string'
+        ? r.user_email.replace(/^(.).+(@.+)$/, '$1***$2')
+        : '***',
       product_names: items.map((i) => i.name),
     };
   });

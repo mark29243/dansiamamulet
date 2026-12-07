@@ -5,6 +5,7 @@ import Link from 'next/link';
 import SafeImage from '@/components/SafeImage';
 import { useLang } from '@/components/LangProvider';
 import { getDict, getCatName } from '@/lib/i18n';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 type BlogPostProps = {
   post: {
@@ -50,14 +51,15 @@ export default function BlogPostClient({ post }: BlogPostProps) {
     : (post.title_th || post.title);
     
   const displayContent = lang === 'en' ? (post.content || post.content_th)
-    : lang === 'zh' ? (post.content_zh || post.content_th)
+    : lang === 'zh' ? (post.content_zh || post.content || post.content_th)
     : (post.content_th || post.content);
     
   const displayExcerpt = lang === 'en' ? (post.excerpt || post.excerpt_th)
-    : lang === 'zh' ? (post.excerpt_zh || post.excerpt_th)
+    : lang === 'zh' ? (post.excerpt_zh || post.excerpt || post.excerpt_th)
     : (post.excerpt_th || post.excerpt);
 
-  const cleanContent = (displayContent || '').replace(/<div class="copyright-notice"[\s\S]*?<\/div>/gi, '');
+  const rawContent = (displayContent || '').replace(/<div class="copyright-notice"[\s\S]*?<\/div>/gi, '');
+  const cleanContent = sanitizeHtml(rawContent) ?? '';
 
   const copyrightNotice = (lang === 'zh') ? {
     title: '版权与学术引用声明：',

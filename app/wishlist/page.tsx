@@ -8,7 +8,7 @@ import { useCart } from '@/components/CartProvider';
 import { useToast } from '@/components/ToastProvider';
 import { useLang } from '@/components/LangProvider';
 import { getDict, getCatName } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import WishlistButton from '@/components/WishlistButton';
 import { IcoAmulet } from '@/components/icons';
 
@@ -36,6 +36,7 @@ export default function WishlistPage() {
   const { add } = useCart();
   const { toast } = useToast();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const t = getDict(lang);
   const L = labels[lang];
 
@@ -102,7 +103,7 @@ export default function WishlistPage() {
       )}
 
       {/* Empty */}
-      {!loading && items.length === 0 && (
+      {!loading && products.length === 0 && (
         <div style={{ textAlign: 'center', padding: '80px 24px' }}>
           <div style={{ fontSize: 56, marginBottom: 16, opacity: 0.3 }}>♡</div>
           <h2 className="serif" style={{ fontSize: 22, fontWeight: 500, color: 'var(--text)', marginBottom: 10 }}>{L.empty}</h2>

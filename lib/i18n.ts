@@ -418,6 +418,7 @@ export const CAT_SLUG: Record<string, string> = {
   'พระผง':               'phra-phong',
   'พระรอด':              'phra-rod',
   'เหรียญ':              'rian',
+  'เหรียญพระ':           'rian-phra',
   'เหรียญเกจิ':          'rian-kejii',
   'เหรียญพระพุทธ':      'rian-phra-phut',
   'รูปหล่อ':             'rup-lor',

@@ -5,7 +5,7 @@ import SafeImage from '@/components/SafeImage';
 import { useState, useEffect, useCallback } from 'react';
 import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import { createClient } from '@/lib/supabase/client';
 import { IcoLock, IcoUser, IcoMapPin, IcoPhone, IcoEdit, IcoTrash, IcoPackage, IcoShop, IcoCalendar, IcoTruck, IcoCelebrate } from '@/components/icons';
 import type { Order, Address } from '@/lib/types';
@@ -82,6 +82,7 @@ export default function OrdersClient({
   reviewedOrderIds?: string[];
 }) {
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const t = getDict(lang);
   const [signingOut, setSigningOut] = useState(false);
   const [addresses, setAddresses] = useState<Address[]>([]);

@@ -7,7 +7,7 @@ import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { useToast } from '@/components/ToastProvider';
 import { getDict } from '@/lib/i18n';
-import { formatPrice } from '@/lib/utils';
+import { useFormatPrice } from '@/components/CurrencyProvider';
 import type { ShippingOption, CarrierCode } from '@/lib/shipping';
 import { isRemotePostal } from '@/lib/shipping';
 import { IcoLock, IcoWarning } from '@/components/icons';
@@ -18,6 +18,7 @@ const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 domestic only
 export default function CheckoutPage() {
   const { items, subtotal, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
+  const formatPrice = useFormatPrice();
   const { toast } = useToast();
   const t = getDict(lang);
   const router = useRouter();

@@ -130,6 +130,12 @@ const CAT_META: Record<string, {
     desc_th: 'เหรียญพระเกจิอาจารย์ดังแท้จากวัดดังทั่วประเทศ นิยมสะสม มีพุทธคุณครบทุกด้าน คัดสรรโดยผู้เชี่ยวชาญ',
     keywords: ['Thai monk coin amulet', 'เหรียญเกจิแท้', 'Rian Kaji', 'Buddhist coin', '高僧圣币', 'monk coin Thailand', 'rare amulet coin'],
   },
+  'rian-phra': {
+    th: 'เหรียญพระ', en: 'Sacred Coin Amulets', zh: '佛圣币',
+    desc_en: 'Authentic Thai sacred coin amulets (Rian Phra) — blessed temple coins depicting revered Buddha images and masters from across Thailand.',
+    desc_th: 'เหรียญพระแท้จากวัดดังทั่วประเทศไทย ผ่านพิธีปลุกเสกอย่างถูกต้อง เหมาะสำหรับบูชาและสะสม',
+    keywords: ['Thai sacred coin amulet', 'เหรียญพระแท้', 'Rian Phra', 'Buddhist coin', '泰国佛牌圣币', 'blessed temple coin'],
+  },
   'rian-phra-phut': {
     th: 'เหรียญพระพุทธ', en: 'Buddha Coin Amulets', zh: '佛陀圣币',
     desc_en: 'Authentic Thai Buddha coin amulets — sacred coins featuring Buddha images from revered temples across Thailand. Blessed for protection, merit, and good fortune.',
@@ -170,6 +176,7 @@ const SLUG_TO_CAT: Record<string, string> = {
   'phrakejiaachan':    'พระเกจิอาจารย์',
   'phra-sangkachai':   'พระสังกัจจายน์',
   'phra-khun-phaen':   'พระขุนแผน',
+  'rian-phra':         'เหรียญพระ',
   'rian-kejii':        'เหรียญเกจิ',
   'rian-phra-phut':    'เหรียญพระพุทธ',
   'rup-lor-phra-phut': 'รูปหล่อพระพุทธ',
@@ -204,7 +211,7 @@ export async function generateMetadata({ params }: { params: { category: string 
   }
 
   const meta = CAT_META[params.category];
-  if (!meta) return {};
+  if (!meta) notFound();
   const canonicalUrl = `${siteUrl}/shop/${params.category}`;
   return {
     title: `${meta.en} · ${meta.th}`,

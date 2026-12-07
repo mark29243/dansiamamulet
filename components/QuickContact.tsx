@@ -63,10 +63,12 @@ export default function QuickContact() {
       {/* Contact options */}
       <div
         className={`quick-contact-options${hasStickyBar ? ' has-sticky-bar' : ''}`}
+        aria-hidden={!open}
         style={{
           position: 'fixed', bottom: 90, right: 24,
           display: 'flex', flexDirection: 'column', gap: 8, zIndex: 90,
           pointerEvents: open ? 'auto' : 'none',
+          visibility: open ? 'visible' : 'hidden',
           opacity: open ? 1 : 0,
           transform: open ? 'translateY(0)' : 'translateY(20px)',
           transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -86,6 +88,8 @@ export default function QuickContact() {
         {/* WeChat — opens QR popup */}
         <button
           onClick={() => setShowQR(true)}
+          tabIndex={open ? 0 : -1}
+          aria-hidden={!open}
           style={{
             background: '#fff', padding: '10px 16px', borderRadius: 100,
             boxShadow: '0 4px 14px rgba(0,0,0,0.12)', display: 'flex',
@@ -94,6 +98,8 @@ export default function QuickContact() {
             borderLeft: '3px solid #07C160',
             transform: open ? 'translateY(0)' : 'translateY(20px)',
             opacity: open ? 1 : 0,
+            pointerEvents: open ? 'auto' : 'none',
+            visibility: open ? 'visible' : 'hidden',
             transition: 'transform 0.2s, box-shadow 0.2s, opacity 0.3s',
             transitionDelay: open ? '30ms' : '0ms',
           }}
@@ -199,6 +205,8 @@ function ContactRow({
       href={href}
       target={newTab ? '_blank' : undefined}
       rel="noopener noreferrer"
+      tabIndex={open ? 0 : -1}
+      aria-hidden={!open}
       style={{
         background: '#fff', padding: '10px 16px', borderRadius: 100,
         boxShadow: '0 4px 14px rgba(0,0,0,0.12)', display: 'flex',
@@ -207,6 +215,8 @@ function ContactRow({
         borderLeft: `3px solid ${color}`,
         transform: open ? 'translateY(0)' : 'translateY(20px)',
         opacity: open ? 1 : 0,
+        pointerEvents: open ? 'auto' : 'none',
+        visibility: open ? 'visible' : 'hidden',
         transition: 'transform 0.2s, box-shadow 0.2s, opacity 0.3s',
         transitionDelay: `${delay}ms`,
       }}

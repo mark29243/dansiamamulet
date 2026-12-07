@@ -54,5 +54,21 @@ export async function GET(req: Request) {
   else if (sort === 'price-desc') results.sort((a, b) => (b.sale_price ?? b.price) - (a.sale_price ?? a.price));
   else if (sort === 'name') results.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
 
-  return NextResponse.json({ results, q, total: results.length });
+  const safeResults = results.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    name_th: p.name_th ?? null,
+    name_zh: p.name_zh ?? null,
+    category: p.category,
+    price: p.price,
+    sale_price: p.sale_price ?? null,
+    stock: p.stock,
+    images: Array.isArray(p.images) ? p.images : [],
+    short: p.short ?? null,
+    is_featured: Boolean(p.is_featured),
+    created_at: p.created_at,
+  }));
+
+  return NextResponse.json({ results: safeResults, q, total: safeResults.length });
 }
