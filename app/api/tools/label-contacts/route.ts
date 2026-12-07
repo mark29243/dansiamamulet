@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { rateLimit, getIp } from '@/lib/rate-limit';
-import { isAllowedStaffEmail } from '@/lib/staff-auth';
+import { isAllowedStaffEmail, verifyStaffSession } from '@/lib/staff-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,14 +20,22 @@ async function verifyAuth(req: Request): Promise<'ok' | 'rate_limited' | 'unauth
     return 'rate_limited';
   }
 
-  // Check header passcode (timing-safe)
+  // Check header passcode (timing-safe, fail-closed when LABEL_TOOL_PASSCODE is unset)
   const passcode = req.headers.get('x-label-passcode');
-  const expectedPasscode = process.env.LABEL_TOOL_PASSCODE || '454545';
-  if (passcode && timingSafeCompare(passcode, expectedPasscode)) {
+  const expectedPasscode = process.env.LABEL_TOOL_PASSCODE;
+  if (passcode && expectedPasscode && timingSafeCompare(passcode, expectedPasscode)) {
     return 'ok';
   }
 
-  // Check admin/staff session
+  // Check signed HttpOnly staff session cookie
+  try {
+    const cookieStore = cookies();
+    if (verifyStaffSession(cookieStore.get('staff_token')?.value)) {
+      return 'ok';
+    }
+  } catch {}
+
+  // Check admin/staff Supabase session
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -71,16 +80,36 @@ export async function POST(req: Request) {
   const body = await req.json();
   
   const processItem = (item: any) => {
-    const id = item.id || `${item.type || 'contact'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    if (item.type === 'sender' && !item.text) {
+    const type = item?.type === 'sender' ? 'sender' : 'receiver';
+    const id =
+      typeof item?.id === 'string' && item.id.trim()
+        ? item.id.trim().slice(0, 120)
+        : `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const name = typeof item?.name === 'string' ? item.name.trim().slice(0, 200) : '';
+
+    if (type === 'sender' && typeof item?.text !== 'string') {
       return {
         id,
-        type: item.type,
-        name: item.name,
-        text: JSON.stringify({ phone: item.phone, address: item.address })
+        type,
+        name,
+        text: JSON.stringify({
+          phone: typeof item?.phone === 'string' ? item.phone.slice(0, 50) : '',
+          address: typeof item?.address === 'string' ? item.address.slice(0, 1000) : '',
+        }),
       };
     }
-    return { ...item, id: item.id || id };
+
+    const row: Record<string, any> = {
+      id,
+      type,
+      name,
+      text: typeof item?.text === 'string' ? item.text.slice(0, 2000) : '',
+    };
+    if (typeof item?.phone === 'string') row.phone = item.phone.slice(0, 50);
+    if (typeof item?.address === 'string') row.address = item.address.slice(0, 1000);
+    if (typeof item?.province === 'string') row.province = item.province.slice(0, 100);
+    if (typeof item?.zip === 'string') row.zip = item.zip.slice(0, 20);
+    return row;
   };
 
   if (Array.isArray(body)) {

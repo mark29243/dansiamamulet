@@ -16,10 +16,19 @@ async function requireAdmin() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const admin = createAdminClient();
-  const query = user.email
-    ? admin.from('admins').select('role').or(`user_id.eq.${user.id},email.eq.${user.email}`).maybeSingle()
-    : admin.from('admins').select('role').eq('user_id', user.id).maybeSingle();
-  const { data: adminRecord } = await query;
+  const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
+  let { data: adminRecord } = await admin
+    .from('admins')
+    .select('role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (!adminRecord && cleanEmail) {
+    ({ data: adminRecord } = await admin
+      .from('admins')
+      .select('role')
+      .eq('email', cleanEmail)
+      .maybeSingle());
+  }
   if (!adminRecord) return null;
   return { user, admin };
 }

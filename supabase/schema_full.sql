@@ -401,15 +401,23 @@ alter table public.addresses enable row level security;
 alter table public.reviews enable row level security;
 alter table public.discount_codes enable row level security;
 alter table public.product_view_events enable row level security;
+alter table public.wishlist_events enable row level security;
+alter table public.label_contacts enable row level security;
+alter table public.processed_webhook_events enable row level security;
 alter table public.audit_logs enable row level security;
 
 -- Products: Public can read published, service_role & admin can manage
 create policy "products_public_read" on public.products for select using (published = true or public.is_admin(auth.uid()));
 create policy "products_admin_write" on public.products for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
 
--- Shopee & June products: Admin & Staff (via service_role or admin)
-create policy "shopee_products_all" on public.shopee_products for all using (true) with check (true);
-create policy "june_products_all" on public.june_products for all using (true) with check (true);
+-- Shopee & June products: Admin only (service_role & admin; never anonymous access)
+create policy "shopee_products_admin" on public.shopee_products for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
+create policy "june_products_admin" on public.june_products for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
+
+-- Label contacts, wishlist events, processed webhook events: Admin only (service_role bypasses RLS)
+create policy "label_contacts_admin" on public.label_contacts for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
+create policy "wishlist_events_admin" on public.wishlist_events for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
+create policy "processed_webhook_events_admin" on public.processed_webhook_events for all using (public.is_admin(auth.uid())) with check (public.is_admin(auth.uid()));
 
 -- Orders: Users see own, Admins see all
 create policy "orders_user_select" on public.orders for select using (auth.uid() = user_id or public.is_admin(auth.uid()));

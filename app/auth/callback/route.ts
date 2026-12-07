@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/server';
+import { isAllowedStaffEmail } from '@/lib/staff-auth';
 import { type EmailOtpType } from '@supabase/supabase-js';
 
-function getSafeRedirect(next: string | null, origin: string): URL {
+function getSafeRedirect(next: string | null, origin: string, fallback = '/orders'): URL {
   if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\')) {
     return new URL(next, origin);
   }
-  return new URL('/orders', origin);
+  return new URL(fallback, origin);
 }
 
 export async function GET(req: Request) {
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
     return NextResponse.redirect(new URL(`${dest}?error=${encodeURIComponent(errorParam)}`, url.origin));
   }
 
-  const defaultDest = next && next.startsWith('/') && !next.startsWith('//') ? next : '/orders';
+  let destinationUrl = getSafeRedirect(next, url.origin, '/orders');
   const cookieStore = cookies();
   const cookiesToSetOnResponse: { name: string; value: string; options: CookieOptions }[] = [];
 
@@ -68,37 +69,46 @@ export async function GET(req: Request) {
     user = data?.user;
   }
 
-  let finalDestination = defaultDest;
   let isStaffOrAdmin = false;
 
   if (user?.id) {
     const admin = createAdminClient();
     const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
-    const ALLOWED_STAFF = ['mark.29243@gmail.com', 'phatsara7962@gmail.com', 'jarun240119@gmail.com'];
 
-    const { data: adminRow } = cleanEmail
-      ? await admin.from('admins').select('*').or(`user_id.eq.${user.id},email.ilike.${cleanEmail}`).maybeSingle()
-      : await admin.from('admins').select('*').eq('user_id', user.id).maybeSingle();
+    let { data: adminRow } = await admin
+      .from('admins')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-    if (adminRow || ALLOWED_STAFF.includes(cleanEmail)) {
+    if (!adminRow && cleanEmail) {
+      ({ data: adminRow } = await admin
+        .from('admins')
+        .select('*')
+        .eq('email', cleanEmail)
+        .maybeSingle());
+    }
+
+    if (adminRow || isAllowedStaffEmail(cleanEmail)) {
       isStaffOrAdmin = true;
       if (cleanEmail && (!adminRow || adminRow.user_id !== user.id)) {
         await admin
           .from('admins')
           .upsert({ user_id: user.id, email: cleanEmail, role: adminRow?.role || 'admin' }, { onConflict: 'email' });
       }
-      finalDestination = next && next.startsWith('/') && !next.startsWith('//') ? next : '/staff/stock';
+      destinationUrl = getSafeRedirect(next, url.origin, '/staff/stock');
     }
   }
 
-  const response = NextResponse.redirect(new URL(finalDestination, url.origin));
+  const response = NextResponse.redirect(destinationUrl);
 
   // 1. Explicitly write all Supabase session cookies to the redirect response
   cookiesToSetOnResponse.forEach(({ name, value, options }) => {
     response.cookies.set(name, value, options);
   });
 
-  // 2. Set staff cookies if admin/staff
+  // 2. Set signed HttpOnly staff_token cookie if admin/staff (clear legacy unsigned staff_auth)
+  response.cookies.set('staff_auth', '', { path: '/', maxAge: 0 });
   if (isStaffOrAdmin) {
     try {
       const { signStaffSession } = await import('@/lib/staff-auth');
@@ -106,17 +116,12 @@ export async function GET(req: Request) {
       response.cookies.set('staff_token', staffToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         path: '/',
         maxAge: 60 * 60 * 24 * 30, // 30 days
       });
-      response.cookies.set('staff_auth', 'true', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30,
-      });
     } catch (err) {
-      console.error('Failed to set staff session cookies:', err);
+      console.error('Failed to set staff session cookie:', err);
     }
   }
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { verifyStaffSession, isAllowedStaffEmail } from '@/lib/staff-auth';
+import { checkOrigin } from '@/lib/csrf';
 
 export const runtime = 'nodejs';
 
@@ -17,18 +18,28 @@ async function requireAdmin() {
   if (!user) return null;
 
   const admin = createAdminClient();
-  if (isAllowedStaffEmail(user.email)) {
+  const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
+  if (isAllowedStaffEmail(cleanEmail)) {
     return { user, admin };
   }
-  const query = user.email
-    ? admin.from('admins').select('role').or(`user_id.eq.${user.id},email.eq.${user.email}`).maybeSingle()
-    : admin.from('admins').select('role').eq('user_id', user.id).maybeSingle();
-  const { data: adminRecord } = await query;
+  let { data: adminRecord } = await admin
+    .from('admins')
+    .select('role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (!adminRecord && cleanEmail) {
+    ({ data: adminRecord } = await admin
+      .from('admins')
+      .select('role')
+      .eq('email', cleanEmail)
+      .maybeSingle());
+  }
   if (!adminRecord) return null;
   return { user, admin };
 }
 
-export async function GET(req: Request) {
+export async function POST(req: Request) {
+  if (!checkOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const ctx = await requireAdmin();
   if (!ctx) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

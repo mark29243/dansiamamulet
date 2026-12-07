@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { createAdminClient, requireAdmin } from '@/lib/supabase/server';
 import { sendLineSoldNotification } from '@/lib/line';
 import { rateLimit, getIp } from '@/lib/rate-limit';
@@ -11,38 +12,43 @@ export const dynamic = 'force-dynamic';
 const corsHeaders = {
   'Access-Control-Allow-Origin': 'https://dansiamamulets.com',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-webhook-secret',
 };
 
-function isAuthorizedStaffOrWebhook(req: Request): boolean {
-  // 1. Check staff_token cookie
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function isAuthorizedStaff(req: Request): Promise<boolean> {
+  // 1. Check signed HttpOnly staff_token cookie
   try {
     const cookieStore = cookies();
     if (verifyStaffSession(cookieStore.get('staff_token')?.value)) return true;
   } catch {}
 
-  // 2. Check Authorization Bearer JWT from stk-w1uf09ukqs.html
+  // 2. Check Authorization Bearer token (signed staff_token OR verified Supabase JWT)
   const authHeader = req.headers.get('authorization') || '';
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
-    const parts = token.split('.');
-    if (parts.length === 3) {
+    if (verifyStaffSession(token)) return true;
+
+    if (token.split('.').length === 3) {
       try {
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-        if (payload?.email && isAllowedStaffEmail(payload.email)) {
+        const admin = createAdminClient();
+        const { data: { user } } = await admin.auth.getUser(token);
+        if (user?.email && isAllowedStaffEmail(user.email)) {
           return true;
         }
       } catch {}
     }
   }
 
-  // 3. Check same-origin referer/origin from dansiamamulets.com
-  const origin = req.headers.get('origin') || req.headers.get('referer') || '';
-  if (origin.includes('dansiamamulets.com') || origin.includes('localhost')) {
-    return true;
-  }
-
-  return false;
+  // 3. Fall back to SSR admin session
+  const adminCtx = await requireAdmin();
+  return !!adminCtx;
 }
 
 export async function OPTIONS() {
@@ -58,8 +64,14 @@ export async function POST(req: Request) {
 
     const body = await req.json();
 
-    // 1. Supabase Database Webhook format
+    // 1. Supabase Database Webhook format (requires x-webhook-secret matching SUPABASE_WEBHOOK_SECRET)
     if (body.type === 'UPDATE' && (body.table === 'products' || body.table === 'shopee_products' || body.table === 'june_products')) {
+      const expectedSecret = process.env.SUPABASE_WEBHOOK_SECRET;
+      const providedSecret = req.headers.get('x-webhook-secret') || '';
+      if (!expectedSecret || !providedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
+        return NextResponse.json({ error: 'Unauthorized webhook' }, { status: 401, headers: corsHeaders });
+      }
+
       const oldRecord = body.old_record;
       const record = body.record;
 
@@ -74,11 +86,8 @@ export async function POST(req: Request) {
     }
 
     // 2. Direct call from staff stock tool or admin: verify caller & verify item is actually sold (stock <= 0)
-    if (!isAuthorizedStaffOrWebhook(req)) {
-      const adminCtx = await requireAdmin();
-      if (!adminCtx) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
-      }
+    if (!(await isAuthorizedStaff(req))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
     }
 
     const productId = body.product_id || body.id || body.productId;

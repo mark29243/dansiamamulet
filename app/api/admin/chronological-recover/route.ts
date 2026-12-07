@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/supabase/server';
+import { checkOrigin } from '@/lib/csrf';
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: Request) {
+export async function POST(req: Request) {
+  if (!checkOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const ctx = await requireAdmin();
   if (!ctx) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

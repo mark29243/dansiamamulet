@@ -1,41 +1,106 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { uploadToR2 } from '@/lib/r2';
+import { verifyStaffSession, isAllowedStaffEmail } from '@/lib/staff-auth';
 
 export const runtime = 'nodejs';
 
-import { cookies } from 'next/headers';
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
 
-async function requireAdmin() {
+async function requireAdminOrStaff() {
   const cookieStore = cookies();
-  if (cookieStore.get('staff_auth')?.value === 'true') {
+  if (verifyStaffSession(cookieStore.get('staff_token')?.value)) {
     return { user: { id: 'staff' }, admin: createAdminClient() };
   }
 
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  // Bypass strict admin check temporarily since we lack service role key
-  // and RLS prevents reading the admins table with the anon key.
+
   const admin = createAdminClient();
+  const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
+  if (isAllowedStaffEmail(cleanEmail)) {
+    return { user, admin };
+  }
+
+  let { data: adminRow } = await admin
+    .from('admins')
+    .select('role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (!adminRow && cleanEmail) {
+    ({ data: adminRow } = await admin
+      .from('admins')
+      .select('role')
+      .eq('email', cleanEmail)
+      .maybeSingle());
+  }
+
+  if (!adminRow) return null;
   return { user, admin };
+}
+
+function isOwnMediaUrl(host: string): boolean {
+  return (
+    host === 'dansiamamulets.com' ||
+    host === 'www.dansiamamulets.com' ||
+    host === 'pub-37c44db5189443e5945025e6f5b8855f.r2.dev'
+  );
+}
+
+function isAllowedShopeeCdnHost(host: string): boolean {
+  return (
+    host.endsWith('.susercontent.com') ||
+    host.endsWith('.shopee.co.th') ||
+    host.endsWith('.shopee.com') ||
+    host === 'cf.shopee.co.th' ||
+    host === 'cf.shopee.com'
+  );
 }
 
 async function downloadAndUploadImage(shopeeUrl: string): Promise<string | null> {
   try {
-    // If it's already on our domain, just return it
-    if (shopeeUrl.includes('dansiam') || shopeeUrl.includes('r2')) return shopeeUrl;
+    const parsed = new URL(shopeeUrl);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
 
-    const res = await fetch(shopeeUrl);
+    if (isOwnMediaUrl(host)) {
+      return shopeeUrl;
+    }
+    if (!isAllowedShopeeCdnHost(host)) {
+      console.warn('[import-shopee/process] Blocked disallowed image host:', host);
+      return null;
+    }
+
+    const res = await fetch(parsed.toString(), { redirect: 'error' });
     if (!res.ok) throw new Error(`Failed to fetch image: ${res.statusText}`);
+
+    const rawMime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (rawMime && !ALLOWED_IMAGE_MIME.has(rawMime)) {
+      return null;
+    }
+
+    const contentLength = Number(res.headers.get('content-length') || 0);
+    if (contentLength > MAX_IMAGE_BYTES) return null;
+
     const buffer = Buffer.from(await res.arrayBuffer());
-    
-    // Generate a unique key
+    if (buffer.byteLength > MAX_IMAGE_BYTES) return null;
+
     const ext = shopeeUrl.split('.').pop()?.split('?')[0] || 'jpg';
     const finalExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext.toLowerCase()) ? ext.toLowerCase() : 'jpg';
     const key = `products/shopee-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${finalExt}`;
-    
-    const r2Url = await uploadToR2(key, buffer, res.headers.get('content-type') || 'image/jpeg');
+
+    const r2Url = await uploadToR2(key, buffer, rawMime || 'image/jpeg');
     return r2Url;
   } catch (error) {
     console.error('Error migrating image:', shopeeUrl, error);
@@ -44,7 +109,7 @@ async function downloadAndUploadImage(shopeeUrl: string): Promise<string | null>
 }
 
 export async function POST(req: Request) {
-  const ctx = await requireAdmin();
+  const ctx = await requireAdminOrStaff();
   if (!ctx) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   try {

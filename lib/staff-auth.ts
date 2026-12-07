@@ -1,32 +1,43 @@
 import crypto from 'crypto';
 
-const SECRET = process.env.STAFF_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'dansiam-staff-session-secret-salt-2026';
+function getSecret(): string | null {
+  return process.env.STAFF_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || null;
+}
 
 export function signStaffSession(): string {
+  const secret = getSecret();
+  if (!secret) {
+    throw new Error('STAFF_SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY is required');
+  }
   const timestamp = Date.now().toString();
   const payload = `staff:${timestamp}`;
-  const hmac = crypto.createHmac('sha256', SECRET).update(payload).digest('hex');
+  const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
   return `${payload}.${hmac}`;
 }
 
 export function verifyStaffSession(token?: string | null): boolean {
-  if (!token) return false;
+  const secret = getSecret();
+  if (!token || !secret) return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
-  
+
   const [payload, hmac] = parts;
   const [prefix, timestamp] = payload.split(':');
   if (prefix !== 'staff' || !timestamp || !hmac) return false;
 
-  const time = parseInt(timestamp, 10);
-  // Valid for 30 days
-  if (isNaN(time) || Date.now() - time > 30 * 24 * 60 * 60 * 1000) {
+  const time = Number(timestamp);
+  const now = Date.now();
+  // Valid for 30 days and never from the future (>1 min clock skew)
+  if (!Number.isFinite(time) || time > now + 60_000 || now - time > 30 * 24 * 60 * 60 * 1000) {
     return false;
   }
 
-  const expectedHmac = crypto.createHmac('sha256', SECRET).update(payload).digest('hex');
+  const expectedHmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
   try {
-    return crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(expectedHmac));
+    const bufA = Buffer.from(hmac);
+    const bufB = Buffer.from(expectedHmac);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
   } catch {
     return false;
   }

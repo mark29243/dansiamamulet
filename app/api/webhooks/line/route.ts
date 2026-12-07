@@ -7,17 +7,23 @@ export async function POST(req: Request) {
   try {
     const rawBody = await req.text();
 
-    // Verify LINE webhook signature when LINE_CHANNEL_SECRET is configured
+    // Verify LINE webhook signature (fail closed when secret missing)
     const channelSecret = process.env.LINE_CHANNEL_SECRET;
-    if (channelSecret) {
-      const signature = req.headers.get('x-line-signature') || '';
-      const expectedSig = crypto
-        .createHmac('SHA256', channelSecret)
-        .update(rawBody)
-        .digest('base64');
-      if (!signature || signature !== expectedSig) {
-        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
-      }
+    if (!channelSecret) {
+      console.error('[line/webhook] LINE_CHANNEL_SECRET is not configured');
+      return NextResponse.json({ error: 'Webhook not configured' }, { status: 503 });
+    }
+
+    const signature = req.headers.get('x-line-signature') || '';
+    const expectedSig = crypto
+      .createHmac('SHA256', channelSecret)
+      .update(rawBody)
+      .digest('base64');
+
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expectedSig);
+    if (!signature || sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
     const body = JSON.parse(rawBody);
@@ -55,7 +61,7 @@ export async function POST(req: Request) {
 
       const replyText = `[บอทแจ้งเตือน] รหัส ${targetType} ของแชทนี้คือ:\n${targetId}`;
 
-      const lineToken = process.env.LINE_MESSAGING_TOKEN;
+      const lineToken = process.env.LINE_MESSAGING_TOKEN || process.env.LINE_CHANNEL_ACCESS_TOKEN;
       if (lineToken && replyToken) {
         await fetch('https://api.line.me/v2/bot/message/reply', {
           method: 'POST',

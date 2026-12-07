@@ -16,13 +16,6 @@ const ALLOWED_RPCS = new Set([
   'match_products',
 ]);
 
-// Verified auth.users UUID mapping for authorized DanSiam stock staff
-const STAFF_USER_IDS: Record<string, string> = {
-  'mark.29243@gmail.com': '1f3e6fe8-d75f-4510-8614-284241d0d71f',
-  'phatsara7962@gmail.com': 'efa2fc85-2f75-4597-b40a-811d4781dffe',
-  'jarun240119@gmail.com': 'b02bf757-555d-42c1-b3fc-a9f352a43126',
-};
-
 async function verifyStaffCaller(req: Request): Promise<{ authorized: boolean; issueNewToken: boolean }> {
   // 1. Check HttpOnly staff_token cookie
   try {
@@ -43,29 +36,12 @@ async function verifyStaffCaller(req: Request): Promise<{ authorized: boolean; i
       return { authorized: true, issueNewToken: false };
     }
 
-    // 2b. Supabase OAuth JWT token
-    const parts = token.split('.');
-    if (parts.length === 3) {
+    // 2b. Verified Supabase OAuth JWT token (never decode without signature verification)
+    if (token.split('.').length === 3) {
       try {
         const admin = createAdminClient();
         const { data: { user } } = await admin.auth.getUser(token);
         if (user?.email && isAllowedStaffEmail(user.email)) {
-          return { authorized: true, issueNewToken: true };
-        }
-      } catch {}
-
-      // 2c. Seamless upgrade for existing staff mobile sessions whose 1h OAuth access_token expired
-      try {
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-        const email = (payload?.email || '').toLowerCase().trim();
-        const sub = payload?.sub || '';
-        const iss = payload?.iss || '';
-        if (
-          iss.includes('vipqvizivfzkjdqeuyhu.supabase.co/auth/v1') &&
-          isAllowedStaffEmail(email) &&
-          STAFF_USER_IDS[email] &&
-          STAFF_USER_IDS[email] === sub
-        ) {
           return { authorized: true, issueNewToken: true };
         }
       } catch {}

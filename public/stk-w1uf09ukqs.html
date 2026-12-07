@@ -680,6 +680,9 @@
             if (session.access_token) {
               localStorage.setItem('dansiam_stock_token', session.access_token);
             }
+            if (session.refresh_token) {
+              localStorage.setItem('dansiam_stock_refresh_token', session.refresh_token);
+            }
             showMain(email);
           } else {
             authError.textContent = 'อีเมล ' + email + ' ไม่มีสิทธิ์เข้าใช้งานระบบสต็อกนี้';
@@ -769,7 +772,21 @@
         var { data } = await client.auth.getSession();
         if (data && data.session && data.session.access_token) {
           localStorage.setItem('dansiam_stock_token', data.session.access_token);
+          if (data.session.refresh_token) {
+            localStorage.setItem('dansiam_stock_refresh_token', data.session.refresh_token);
+          }
           return data.session.access_token;
+        }
+        var savedRefresh = localStorage.getItem('dansiam_stock_refresh_token');
+        if (savedRefresh && typeof client.auth.refreshSession === 'function') {
+          var { data: refreshed } = await client.auth.refreshSession({ refresh_token: savedRefresh });
+          if (refreshed && refreshed.session && refreshed.session.access_token) {
+            localStorage.setItem('dansiam_stock_token', refreshed.session.access_token);
+            if (refreshed.session.refresh_token) {
+              localStorage.setItem('dansiam_stock_refresh_token', refreshed.session.refresh_token);
+            }
+            return refreshed.session.access_token;
+          }
         }
       }
     } catch (e) {}
@@ -790,21 +807,27 @@
   }
 
   async function rpcCall(fnName, params) {
-    var savedToken = localStorage.getItem('dansiam_stock_token') || '';
+    var token = await getValidAccessToken();
     var apiUrl = (window.location.protocol === 'https:' || window.location.protocol === 'http:') && window.location.hostname === 'dansiamamulets.com'
       ? '/api/staff/stock-rpc'
       : 'https://dansiamamulets.com/api/staff/stock-rpc';
 
+    var headers = { 'Content-Type': 'application/json' };
+    if (token && token !== SUPABASE_KEY) {
+      headers['Authorization'] = 'Bearer ' + token;
+    }
+
     var res = await fetch(apiUrl, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + savedToken
-      },
+      headers: headers,
       body: JSON.stringify({ fnName: fnName, params: params || {} })
     });
     if (!res.ok) {
+      if (res.status === 401) {
+        try { localStorage.removeItem('dansiam_stock_token'); } catch (e) {}
+        throw new Error('เซสชันหมดอายุ กรุณากดออกจากระบบแล้วล็อกอิน Google ใหม่');
+      }
       var errObj = await res.json().catch(function() { return {}; });
       throw new Error(errObj.error || errObj.message || 'request failed (' + res.status + ')');
     }
@@ -1006,13 +1029,15 @@
                   : 'https://dansiamamulets.com/api/notify-sold';
 
                 try {
-                  var staffJwt = localStorage.getItem('dansiam_stock_token') || '';
+                  var staffJwt = await getValidAccessToken();
+                  var notifyHeaders = { 'Content-Type': 'application/json' };
+                  if (staffJwt && staffJwt !== SUPABASE_KEY) {
+                    notifyHeaders['Authorization'] = 'Bearer ' + staffJwt;
+                  }
                   await fetch(notifyUrl, {
                     method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'Authorization': 'Bearer ' + staffJwt
-                    },
+                    credentials: 'same-origin',
+                    headers: notifyHeaders,
                     body: JSON.stringify({ product_id: parseInt(id) })
                   });
                 } catch (err) {

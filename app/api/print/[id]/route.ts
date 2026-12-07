@@ -6,7 +6,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  if (!verifyLabelToken(params.id, req.nextUrl.searchParams.get('k'))) {
+  const rawToken = req.nextUrl.searchParams.get('k') || '';
+  if (!verifyLabelToken(params.id, rawToken)) {
     return new NextResponse('Not found', { status: 404 });
   }
   const admin = createAdminClient();
@@ -18,13 +19,18 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   if (error || !data) return new NextResponse('Not found', { status: 404 });
 
-  const lang = req.nextUrl.searchParams.get('lang') ?? 'th';
+  const lang = req.nextUrl.searchParams.get('lang') === 'en' ? 'en' : 'th';
   const orderNo = data.id.slice(0, 8).toUpperCase();
-  const imgSrc = `/api/label-image/${params.id}?lang=${lang}&k=${req.nextUrl.searchParams.get('k')}`;
+  const safeId = encodeURIComponent(data.id);
+  const safeToken = encodeURIComponent(rawToken);
+  const imgSrc = `/api/label-image/${safeId}?lang=${lang}&k=${safeToken}`;
   const pageTitle = lang === 'th' ? `ใบปะหน้าพัสดุ #${orderNo}` : `Shipping Label #${orderNo}`;
-  const tip = lang === 'th'
-    ? 'กดค้างที่รูป → "แชร์" → เลือก LINE'
-    : 'Long-press image → "Share" → select LINE';
+  const shareLabel = lang === 'th' ? '↑ แชร์รูปนี้' : '↑ Share Label';
+  const copiedLabel = lang === 'th' ? '✓ คัดลอกลิงก์แล้ว' : '✓ Link copied';
+  const cardTitle = lang === 'th' ? '📱 วิธีส่งไป LINE' : '📱 How to send via LINE';
+  const stepsHtml = lang === 'th'
+    ? '1. กดค้างที่ <strong>รูปใบปะหน้า</strong> ด้านบน<br>2. เลือก <strong>"แชร์"</strong> หรือ <strong>"บันทึกรูป"</strong><br>3. เปิด LINE → ส่งให้ร้านปริ้นต์ได้เลย'
+    : '1. Long-press the <strong>shipping label</strong> above<br>2. Tap <strong>"Share"</strong> or <strong>"Save Image"</strong><br>3. Open LINE and send it for printing';
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -72,14 +78,12 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 <img class="label-img" src="${imgSrc}" alt="${pageTitle}" draggable="false">
 
-<button class="btn-share" id="shareBtn">↑ แชร์รูปนี้</button>
+<button class="btn-share" id="shareBtn">${shareLabel}</button>
 
 <div class="card">
-  <div class="card-title">📱 วิธีส่งไป LINE</div>
+  <div class="card-title">${cardTitle}</div>
   <div class="steps">
-    1. กดค้างที่ <strong>รูปใบปะหน้า</strong> ด้านบน<br>
-    2. เลือก <strong>"แชร์"</strong> หรือ <strong>"บันทึกรูป"</strong><br>
-    3. เปิด LINE → ส่งให้ร้านปริ้นต์ได้เลย
+    ${stepsHtml}
   </div>
 </div>
 
@@ -88,12 +92,12 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 <script>
 document.getElementById('shareBtn').addEventListener('click', function() {
   var url = window.location.href;
-  var title = '${pageTitle}';
+  var title = ${JSON.stringify(pageTitle)};
   if (navigator.share) {
     navigator.share({ title: title, url: url });
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(function() {
-      document.getElementById('shareBtn').textContent = '✓ คัดลอกลิงก์แล้ว';
+      document.getElementById('shareBtn').textContent = ${JSON.stringify(copiedLabel)};
     });
   }
 });

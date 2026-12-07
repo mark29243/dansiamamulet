@@ -1,6 +1,52 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const ALLOWED_STAFF_EMAILS = [
+  'mark.29243@gmail.com',
+  'phatsara7962@gmail.com',
+  'jarun240119@gmail.com',
+];
+
+async function verifyStaffTokenEdge(token?: string | null): Promise<boolean> {
+  const secret = process.env.STAFF_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!token || !secret) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+
+  const [payload, hmac] = parts;
+  const [prefix, timestamp] = payload.split(':');
+  if (prefix !== 'staff' || !timestamp || !hmac) return false;
+
+  const time = Number(timestamp);
+  const now = Date.now();
+  if (!Number.isFinite(time) || time > now + 60_000 || now - time > 30 * 24 * 60 * 60 * 1000) {
+    return false;
+  }
+
+  try {
+    const enc = new TextEncoder();
+    const key = await globalThis.crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sigBuf = await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(payload));
+    const expectedHex = Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    if (hmac.length !== expectedHex.length) return false;
+    let diff = 0;
+    for (let i = 0; i < expectedHex.length; i++) {
+      diff |= hmac.charCodeAt(i) ^ expectedHex.charCodeAt(i);
+    }
+    return diff === 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -36,22 +82,44 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // Guard /api/admin routes — reject unauthenticated requests with 401
+  // Guard /api/admin routes — verify valid staff HMAC or authenticated admin user
   if (pathname.startsWith('/api/admin')) {
-    const isStaffStockApi = pathname.startsWith('/api/admin/shopee-stock') || 
-                             pathname.startsWith('/api/admin/june-stock') || 
-                             pathname.startsWith('/api/admin/mark-stock');
-    const hasStaffCookie = !!request.cookies.get('staff_token')?.value;
+    const isStaffStockApi =
+      pathname.startsWith('/api/admin/shopee-stock') ||
+      pathname.startsWith('/api/admin/june-stock') ||
+      pathname.startsWith('/api/admin/mark-stock') ||
+      pathname.startsWith('/api/admin/import-shopee') ||
+      pathname.startsWith('/api/admin/clear-products');
 
-    if (!user && !(isStaffStockApi && hasStaffCookie)) {
+    if (isStaffStockApi && (await verifyStaffTokenEdge(request.cookies.get('staff_token')?.value))) {
+      return response;
+    }
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
+    if (isStaffStockApi && cleanEmail && ALLOWED_STAFF_EMAILS.includes(cleanEmail)) {
+      return response;
+    }
+
+    const { data: adminRow } = await supabase
+      .from('admins')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (!adminRow) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    return response;
   }
 
   // Guard /admin routes — redirect unauthenticated users to sign-in
   if (pathname.startsWith('/admin')) {
+    const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       const signIn = new URL('/signin', request.url);
       signIn.searchParams.set('next', pathname);

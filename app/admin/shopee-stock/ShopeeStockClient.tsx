@@ -19,7 +19,7 @@ export default function ShopeeStockClient({ initialProducts, isStaffRoute = fals
     
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/shopee-stock/clear-empty');
+      const res = await fetch('/api/admin/shopee-stock/clear-empty', { method: 'POST' });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error);
       

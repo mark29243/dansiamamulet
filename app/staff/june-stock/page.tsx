@@ -2,30 +2,36 @@ import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import JuneStockClient from '@/app/admin/june-stock/JuneStockClient';
-import { verifyStaffSession } from '@/lib/staff-auth';
+import { verifyStaffSession, isAllowedStaffEmail } from '@/lib/staff-auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function JuneStockPage() {
   const cookieStore = cookies();
   const staffToken = cookieStore.get('staff_token')?.value;
-  let isStaff = verifyStaffSession(staffToken) || cookieStore.get('staff_auth')?.value === 'true';
-
-  const ALLOWED_STAFF = ['mark.29243@gmail.com', 'phatsara7962@gmail.com', 'jarun240119@gmail.com'];
+  let isStaff = verifyStaffSession(staffToken);
 
   if (!isStaff) {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (user?.id) {
       const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
-      if (ALLOWED_STAFF.includes(cleanEmail)) {
+      if (isAllowedStaffEmail(cleanEmail)) {
         isStaff = true;
       } else {
         const adminClient = createAdminClient();
-        const query = cleanEmail
-          ? adminClient.from('admins').select('role').or(`user_id.eq.${user.id},email.ilike.${cleanEmail}`).maybeSingle()
-          : adminClient.from('admins').select('role').eq('user_id', user.id).maybeSingle();
-        const { data: admin } = await query;
+        let { data: admin } = await adminClient
+          .from('admins')
+          .select('role')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!admin && cleanEmail) {
+          ({ data: admin } = await adminClient
+            .from('admins')
+            .select('role')
+            .eq('email', cleanEmail)
+            .maybeSingle());
+        }
         if (admin) {
           isStaff = true;
         }

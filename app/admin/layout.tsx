@@ -12,14 +12,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/signin?next=/admin');
 
   const adminClient = createAdminClient();
-  const query = user.email
-    ? adminClient.from('admins').select('role, email, user_id').or(`user_id.eq.${user.id},email.eq.${user.email}`).maybeSingle()
-    : adminClient.from('admins').select('role, email, user_id').eq('user_id', user.id).maybeSingle();
+  const cleanEmail = user.email ? user.email.toLowerCase().trim() : '';
+  let { data: admin } = await adminClient
+    .from('admins')
+    .select('role, email, user_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
 
-  const { data: admin } = await query;
+  if (!admin && cleanEmail) {
+    ({ data: admin } = await adminClient
+      .from('admins')
+      .select('role, email, user_id')
+      .eq('email', cleanEmail)
+      .maybeSingle());
+  }
 
-  if (admin && admin.user_id !== user.id && user.email) {
-    await adminClient.from('admins').update({ user_id: user.id }).eq('email', user.email);
+  if (admin && admin.user_id !== user.id && cleanEmail) {
+    await adminClient.from('admins').update({ user_id: user.id }).eq('email', cleanEmail);
   }
 
   if (!admin) {

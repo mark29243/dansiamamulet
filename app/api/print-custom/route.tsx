@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { cookies } from 'next/headers';
 import { createElement } from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { LabelPDF, registerSarabunFont } from '@/app/api/print/[id]/LabelPDF';
-import { requireAdmin } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { rateLimit, getIp } from '@/lib/rate-limit';
+import { isAllowedStaffEmail, verifyStaffSession } from '@/lib/staff-auth';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dansiamamulets.com';
 registerSarabunFont(SITE + '/fonts');
@@ -14,12 +16,33 @@ export const dynamic = 'force-dynamic';
 
 function isValidPasscode(req: NextRequest): boolean {
   const passcode = req.headers.get('x-label-passcode');
-  const expected = process.env.LABEL_TOOL_PASSCODE || '454545';
-  if (!passcode) return false;
+  const expected = process.env.LABEL_TOOL_PASSCODE;
+  if (!passcode || !expected) return false;
   const bufA = Buffer.from(passcode);
   const bufB = Buffer.from(expected);
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function isAuthorizedPrinter(req: NextRequest): Promise<boolean> {
+  if (isValidPasscode(req)) return true;
+
+  try {
+    const cookieStore = cookies();
+    if (verifyStaffSession(cookieStore.get('staff_token')?.value)) return true;
+  } catch {}
+
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return false;
+    if (isAllowedStaffEmail(user.email)) return true;
+    const admin = createAdminClient();
+    const { data } = await admin.from('admins').select('role').eq('user_id', user.id).maybeSingle();
+    return !!data;
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -27,11 +50,8 @@ export async function POST(req: NextRequest) {
     if (!(await rateLimit(`print-custom:${getIp(req)}`, 20, 60_000))) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
-    if (!isValidPasscode(req)) {
-      const adminCtx = await requireAdmin();
-      if (!adminCtx) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
+    if (!(await isAuthorizedPrinter(req))) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await req.json();

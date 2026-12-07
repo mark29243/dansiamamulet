@@ -117,17 +117,43 @@ async function trySellerCenterUrl(url: string) {
   return found?.item_basic ?? items[0]?.item_basic ?? null;
 }
 
+const ALLOWED_SHOPEE_HOSTS = new Set([
+  'shp.ee',
+  's.shopee.co.th',
+  'shopee.co.th',
+  'www.shopee.co.th',
+  'seller.shopee.co.th',
+]);
+
 export async function POST(req: Request) {
   if (!await requireAdmin()) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const { url } = await req.json();
-  if (!url) return NextResponse.json({ error: 'URL required' }, { status: 400 });
+  if (!url || typeof url !== 'string') {
+    return NextResponse.json({ error: 'URL required' }, { status: 400 });
+  }
 
-  let finalUrl = url;
-  if (url.includes('shp.ee')) {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url.trim());
+  } catch {
+    return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
+  }
+
+  const host = parsedUrl.hostname.toLowerCase();
+  if (parsedUrl.protocol !== 'https:' || !ALLOWED_SHOPEE_HOSTS.has(host)) {
+    return NextResponse.json({ error: 'Disallowed host — only official Shopee URLs are allowed' }, { status: 400 });
+  }
+
+  let finalUrl = parsedUrl.toString();
+  if (host === 'shp.ee' || host === 's.shopee.co.th') {
     try {
-      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-      finalUrl = res.url;
+      const res = await fetch(finalUrl, { method: 'GET', redirect: 'follow' });
+      const expanded = new URL(res.url);
+      if (expanded.protocol !== 'https:' || !ALLOWED_SHOPEE_HOSTS.has(expanded.hostname.toLowerCase())) {
+        return NextResponse.json({ error: 'Disallowed redirect target' }, { status: 400 });
+      }
+      finalUrl = expanded.toString();
     } catch (e) {
       console.error('Failed to expand short url:', e);
     }

@@ -28,7 +28,7 @@ export default function JuneStockClient({ initialProducts, isStaffRoute = false 
     
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/june-stock/clear-empty');
+      const res = await fetch('/api/admin/june-stock/clear-empty', { method: 'POST' });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error);
       
