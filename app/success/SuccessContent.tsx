@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';
 import { formatPrice } from '@/lib/utils';
-import { IcoCheck, IcoMail } from '@/components/icons';
+import { IcoCheck, IcoMail, IcoWarning } from '@/components/icons';
 import { trackPurchase } from '@/lib/gtm';
+
+const CONFIRMED_STATUSES = new Set(['paid', 'shipped', 'delivered']);
+const CANCELLED_STATUSES = new Set(['cancelled', 'refunded']);
 
 function SuccessInner() {
   const sp = useSearchParams();
@@ -26,49 +29,101 @@ function SuccessInner() {
     discount_amount?: number | null;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const handledPaidRef = useRef(false);
 
   useEffect(() => {
-    clear();
-    if (!sessionId) { setLoading(false); return; }
+    if (!sessionId) {
+      setLoading(false);
+      return;
+    }
 
+    let cancelled = false;
     let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     const tryFetch = () => {
+      if (cancelled) return;
       attempts++;
-      fetch(`/api/orders/by-session?session_id=${sessionId}`)
+      fetch(`/api/orders/by-session?session_id=${encodeURIComponent(sessionId)}`)
         .then((r) => r.json())
         .then((data) => {
-          if (data.order) {
-            setOrder(data.order);
+          if (cancelled) return;
+          const fetchedOrder = data.order ?? null;
+          if (fetchedOrder) {
+            setOrder(fetchedOrder);
+            if (fetchedOrder.status === 'pending' && attempts < 8) {
+              timer = setTimeout(tryFetch, 1500);
+              return;
+            }
             setLoading(false);
-          } else if (attempts < 3) {
-            setTimeout(tryFetch, 1500);
+          } else if (attempts < 5) {
+            timer = setTimeout(tryFetch, 1500);
           } else {
             setLoading(false);
           }
         })
-        .catch(() => { setLoading(false); });
+        .catch(() => {
+          if (!cancelled) setLoading(false);
+        });
     };
     tryFetch();
-  }, [sessionId, clear]);
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [sessionId]);
 
   useEffect(() => {
-    if (order?.id) {
+    if (order?.id && CONFIRMED_STATUSES.has(order.status) && !handledPaidRef.current) {
+      handledPaidRef.current = true;
+      clear();
       trackPurchase(order);
     }
-  }, [order]);
+  }, [order, clear]);
+
+  const isConfirmed = !!order && CONFIRMED_STATUSES.has(order.status);
+  const isCancelled = !!order && CANCELLED_STATUSES.has(order.status);
+  const isPending = !!order && !isConfirmed && !isCancelled;
 
   return (
     <div className="container animate-fade-in" style={{ padding: '60px 24px 80px', maxWidth: 640, textAlign: 'center' }}>
-      {/* Success icon */}
-      <div style={{ width: 80, height: 80, background: 'var(--jade)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 28px', boxShadow: '0 8px 24px rgba(45,90,61,0.3)', animation: 'scaleIn 0.4s ease', color: '#fff' }}>
-        <IcoCheck size={36} strokeWidth={2.5} />
+      {/* Status icon */}
+      <div
+        style={{
+          width: 80,
+          height: 80,
+          background: isCancelled ? 'var(--burgundy)' : isPending || loading ? 'var(--gold-dark)' : 'var(--jade)',
+          borderRadius: '50%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 28px',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+          animation: 'scaleIn 0.4s ease',
+          color: '#fff',
+        }}
+      >
+        {isCancelled || isPending ? <IcoWarning size={36} /> : <IcoCheck size={36} strokeWidth={2.5} />}
       </div>
 
       <h1 className="serif" style={{ fontSize: 32, fontWeight: 600, color: 'var(--text)', marginBottom: 14 }}>
-        {t.success.title}
+        {loading
+          ? (lang === 'th' ? 'กำลังตรวจสอบการชำระเงิน...' : lang === 'zh' ? '正在确认付款...' : 'Verifying Payment...')
+          : isCancelled
+            ? (lang === 'th' ? 'คำสั่งซื้อถูกยกเลิก' : lang === 'zh' ? '订单已取消' : 'Order Cancelled')
+            : isPending
+              ? (lang === 'th' ? 'กำลังรอการยืนยันยอดชำระ' : lang === 'zh' ? '等待付款确认' : 'Payment Processing')
+              : t.success.title}
       </h1>
       <p style={{ fontSize: 15, color: 'var(--text-muted)', lineHeight: 1.8, marginBottom: 32, maxWidth: 480, margin: '0 auto 32px' }}>
-        {t.success.body}
+        {loading
+          ? (lang === 'th' ? 'กรุณารอสักครู่ ระบบกำลังยืนยันรายการกับผู้ให้บริการชำระเงิน' : lang === 'zh' ? '请稍候，我们正在向支付机构确认您的订单。' : 'Please wait a moment while we confirm your payment status.')
+          : isCancelled
+            ? (lang === 'th' ? 'การชำระเงินไม่สำเร็จหรือหมดเวลา รายการสินค้ายังอยู่ในตะกร้าของคุณ' : lang === 'zh' ? '付款未完成或已过期，商品仍保留在您的购物车中。' : 'Payment was not completed or has expired. Your items remain in your cart.')
+            : isPending
+              ? (lang === 'th' ? 'หากคุณชำระเงินผ่าน PromptPay แล้ว กรุณารอสักครู่หรือตรวจสอบสถานะด้วยอีเมลยืนยัน' : lang === 'zh' ? '如果您已完成支付，请稍候并通过确认邮件查询状态。' : 'If you have completed payment, confirmation may take a short moment. Please refresh or check your order status.')
+              : t.success.body}
       </p>
 
       {loading ? (
@@ -85,8 +140,16 @@ function SuccessInner() {
                 #{order.id.slice(0, 8).toUpperCase()}
               </div>
             </div>
-            <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <IcoCheck size={11} /> {order.status.toUpperCase()}
+            <span
+              className="badge badge-success"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                ...(isCancelled ? { background: 'rgba(92,26,26,0.12)', color: '#5C1A1A' } : isPending ? { background: 'rgba(186,117,23,0.14)', color: '#8B5E0F' } : {}),
+              }}
+            >
+              {isConfirmed && <IcoCheck size={11} />} {order.status.toUpperCase()}
             </span>
           </div>
 
@@ -101,6 +164,13 @@ function SuccessInner() {
             </div>
           )}
 
+          {Number(order.discount_amount) > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 13, color: '#2D5A3D' }}>
+              <span>{lang === 'th' ? 'ส่วนลด' : lang === 'zh' ? '优惠' : 'Discount'}{order.discount_code ? ` (${order.discount_code})` : ''}</span>
+              <span className="serif" style={{ fontWeight: 600 }}>-{formatPrice(Number(order.discount_amount), lang)}</span>
+            </div>
+          )}
+
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--cream-dark)', paddingTop: 14, alignItems: 'baseline' }}>
             <span className="serif" style={{ fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{t.cart.total}</span>
             <span className="serif" style={{ fontSize: 22, fontWeight: 600, color: 'var(--gold-dark)' }}>{formatPrice(order.total, lang)}</span>
@@ -108,19 +178,27 @@ function SuccessInner() {
         </div>
       ) : sessionId ? (
         <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 24 }}>
-          {lang === 'th' ? 'กำลังประมวลผลคำสั่งซื้อ...' : lang === 'zh' ? '订单处理中...' : 'Processing your order...'}
+          {lang === 'th' ? 'ไม่พบข้อมูลคำสั่งซื้อในขณะนี้ หากชำระเงินแล้วโปรดตรวจสอบอีเมลหรือติดต่อร้าน' : lang === 'zh' ? '暂未找到订单，如已完成付款请查看确认邮件或联系客服。' : 'Order record not found yet. If you completed payment, please check your confirmation email or contact support.'}
         </p>
       ) : null}
 
-      <div className="card" style={{ padding: 16, background: 'rgba(45,90,61,0.06)', border: '1px solid rgba(45,90,61,0.15)', marginBottom: 28, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ color: 'var(--jade)', flexShrink: 0 }}><IcoMail size={22} /></span>
-        <span style={{ fontSize: 13, color: 'var(--text)' }}>{t.success.emailSent}</span>
-      </div>
+      {isConfirmed && (
+        <div className="card" style={{ padding: 16, background: 'rgba(45,90,61,0.06)', border: '1px solid rgba(45,90,61,0.15)', marginBottom: 28, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ color: 'var(--jade)', flexShrink: 0 }}><IcoMail size={22} /></span>
+          <span style={{ fontSize: 13, color: 'var(--text)' }}>{t.success.emailSent}</span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <Link href={order ? `/track?order=${order.id.slice(0, 8).toUpperCase()}` : '/track'} className="btn-gold">
-          {lang === 'th' ? '📦 ติดตามพัสดุ' : lang === 'zh' ? '📦 追踪订单' : '📦 Track Order'}
-        </Link>
+        {isCancelled ? (
+          <Link href="/cart" className="btn-gold">
+            {lang === 'th' ? '← กลับไปตะกร้าสินค้า' : lang === 'zh' ? '← 返回购物车' : '← Back to Cart'}
+          </Link>
+        ) : (
+          <Link href={order ? `/track?order=${order.id.slice(0, 8).toUpperCase()}` : '/track'} className="btn-gold">
+            {lang === 'th' ? '📦 ติดตามพัสดุ' : lang === 'zh' ? '📦 追踪订单' : '📦 Track Order'}
+          </Link>
+        )}
         <Link href="/shop" className="btn-outline">{t.success.shop}</Link>
       </div>
 

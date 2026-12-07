@@ -37,12 +37,14 @@ const priceDisplay = useLocalPrice(displayPrice, lang);
     setLoading(true);
     add({
       product_id: p.id,
+      slug: p.slug,
       name: p.name,
       name_th: p.name_th,
       name_zh: p.name_zh,
       price: displayPrice,
       image: p.images[0] ?? '',
       qty: 1,
+      maxStock: p.stock,
     });
     toast(`${t.product.addedToCart}: ${displayName.slice(0, 40)}${displayName.length > 40 ? '…' : ''}`, 'success');
     setTimeout(() => setLoading(false), 600);

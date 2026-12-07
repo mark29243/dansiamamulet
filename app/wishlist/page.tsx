@@ -64,12 +64,14 @@ export default function WishlistPage() {
     if (p.stock < 1) return;
     add({
       product_id: p.id,
+      slug: p.slug,
       name: p.name,
       name_th: p.name_th,
       name_zh: p.name_zh,
       price: p.sale_price ?? p.price,
       image: p.images[0] ?? '',
       qty: 1,
+      maxStock: p.stock,
     });
     const displayName = getDisplayName(p);
     toast(`${t.product.addedToCart}: ${displayName.slice(0, 40)}`, 'success');

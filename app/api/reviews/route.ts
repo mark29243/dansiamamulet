@@ -58,7 +58,14 @@ export async function POST(req: Request) {
     .single();
 
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-  if (order.user_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const ownsGuestOrder =
+    order.user_id === null &&
+    !!user.email &&
+    !!user.email_confirmed_at &&
+    order.customer_email?.toLowerCase().trim() === user.email.toLowerCase().trim();
+  if (order.user_id !== user.id && !ownsGuestOrder) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   if (!['paid', 'shipped', 'delivered'].includes(order.status)) {
     return NextResponse.json({ error: 'Can only review paid orders' }, { status: 400 });
   }
@@ -67,10 +74,12 @@ export async function POST(req: Request) {
   const { data: existing } = await admin.from('reviews').select('id').eq('order_id', order_id).single();
   if (existing) return NextResponse.json({ error: 'Already reviewed this order' }, { status: 409 });
 
+  const normalizedCustomerEmail = order.customer_email.toLowerCase().trim();
+
   // Insert review (pending approval)
   const { data: review, error: reviewErr } = await admin
     .from('reviews')
-    .insert({ order_id, user_email: order.customer_email, rating, body: reviewBody.trim(), approved: false })
+    .insert({ order_id, user_email: normalizedCustomerEmail, rating, body: reviewBody.trim(), approved: false })
     .select('id')
     .single();
 
@@ -81,7 +90,7 @@ export async function POST(req: Request) {
   let attempts = 0;
   while (attempts < 5) {
     const { error: codeErr } = await admin.from('discount_codes').insert({
-      code, email: order.customer_email, percent: 5,
+      code, email: normalizedCustomerEmail, percent: 5,
       expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
       review_id: review.id,
     });

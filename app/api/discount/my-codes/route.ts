@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { escapeIlike } from '@/lib/order-query';
 
 export const runtime = 'nodejs';
 
@@ -12,9 +13,10 @@ export async function GET() {
   const { data } = await admin
     .from('discount_codes')
     .select('code, percent, free_shipping, expires_at, used_at')
-    .eq('email', user.email)
+    .ilike('email', escapeIlike(user.email.trim().toLowerCase()))
     .not('review_id', 'is', null)
     .is('used_at', null)
+    .neq('used', true)
     .gt('expires_at', new Date().toISOString())
     .order('created_at', { ascending: false });
 

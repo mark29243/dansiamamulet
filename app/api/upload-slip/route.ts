@@ -40,14 +40,14 @@ export async function POST(req: Request) {
 
     const { data: order } = await admin
       .from('orders')
-      .select('id, status, customer_email, customer_name, customer_phone, total, currency')
+      .select('id, status, customer_email, customer_name, customer_phone, total, currency, items, discount_code, discount_amount, notes')
       .eq('id', orderId)
       .single();
 
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
-    if (!['pending_alipay', 'pending'].includes(order.status)) {
+    if (!['pending_alipay', 'pending', 'pending_review'].includes(order.status)) {
       return NextResponse.json({ error: 'Order is not awaiting payment' }, { status: 400 });
     }
     // Verify requester knows the email on the order (mandatory)
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
 
     const { data: { publicUrl } } = admin.storage.from('slips').getPublicUrl(path);
 
-    await admin
+    const { error: updateErr } = await admin
       .from('orders')
       .update({
         payment_slip_url: publicUrl,
@@ -79,9 +79,23 @@ export async function POST(req: Request) {
       })
       .eq('id', orderId);
 
+    if (updateErr) {
+      console.error('[upload-slip] DB update error:', updateErr);
+      return NextResponse.json({ error: 'Failed to save payment slip' }, { status: 500 });
+    }
+
+    let cnyAmount: string | null = null;
+    if (typeof (order as any).notes === 'string' && (order as any).notes.startsWith('{')) {
+      try {
+        const parsed = JSON.parse((order as any).notes);
+        if (parsed?.alipay_cny) cnyAmount = String(parsed.alipay_cny);
+      } catch {}
+    }
+
     const slipOrder = {
       ...order,
       payment_slip_url: publicUrl,
+      cnyAmount,
     };
     const [lineSlipRes, emailSlipRes] = await Promise.allSettled([
       sendLineSlipUploadedNotification(slipOrder),
@@ -98,7 +112,16 @@ export async function POST(req: Request) {
       console.warn('[upload-slip] Admin slip email failed:', emailSlipRes.value.error);
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      order: {
+        id: order.id,
+        total: order.total,
+        items: order.items,
+        discount_code: order.discount_code,
+        discount_amount: order.discount_amount,
+      },
+    });
   } catch (e: any) {
     console.error('Upload slip error:', e);
     return NextResponse.json({ error: e.message || 'Server error' }, { status: 500 });

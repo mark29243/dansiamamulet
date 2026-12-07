@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { rateLimit, getIp } from '@/lib/rate-limit';
+import { escapeIlike, parseOrderIdFilter } from '@/lib/order-query';
 
 export const runtime = 'nodejs';
 
@@ -20,33 +21,45 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
   }
 
+  const idFilter = parseOrderIdFilter(orderId);
+  if (!idFilter) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+
   const admin = createAdminClient();
 
   // Support both full UUID and the short 8-char order number shown in emails
   let query = admin
     .from('orders')
-    .select('id, customer_name, customer_email, status, items, subtotal, shipping_cost, total, currency, tracking_number, carrier, created_at, updated_at, shipping_address, discount_amount');
+    .select('id, customer_name, customer_email, status, items, subtotal, shipping_cost, total, currency, tracking_number, tracking_url, carrier, created_at, updated_at, shipping_address, discount_amount, notes');
 
-  if (orderId.length === 36) {
-    // full UUID
-    query = query.eq('id', orderId);
+  if (idFilter.type === 'uuid') {
+    query = query.eq('id', idFilter.value);
   } else {
-    // short code: first 8 chars uppercased — escape ilike wildcards (%, _)
-    const escaped = orderId.toUpperCase().replace(/[%_\\]/g, '\\$&');
-    query = query.ilike('id', `${escaped}%`);
+    query = query.gte('id', idFilter.min).lte('id', idFilter.max);
   }
 
   const { data, error } = await query
-    .eq('customer_email', email)
+    .ilike('customer_email', escapeIlike(email))
     .in('status', ['pending', 'pending_alipay', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded', 'pending_review'])
-    .single();
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   if (error || !data) {
     // Return generic message to prevent email enumeration
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
-  // Strip sensitive fields before returning
-  const { customer_email: _ce, ...safe } = data as any;
-  return NextResponse.json({ order: safe });
+  let cnyAmount: string | null = null;
+  if (typeof (data as any).notes === 'string' && (data as any).notes.startsWith('{')) {
+    try {
+      const parsed = JSON.parse((data as any).notes);
+      if (parsed?.alipay_cny) cnyAmount = String(parsed.alipay_cny);
+    } catch {}
+  }
+
+  // Strip sensitive/internal fields before returning
+  const { customer_email: _ce, notes: _notes, ...safe } = data as any;
+  return NextResponse.json({ order: { ...safe, ...(cnyAmount ? { cny_amount: cnyAmount } : {}) } });
 }

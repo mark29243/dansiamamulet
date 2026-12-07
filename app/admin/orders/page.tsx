@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/server';
 import { formatPrice } from '@/lib/utils';
+import { escapeIlike, parseOrderIdFilter } from '@/lib/order-query';
 import TestNotificationsButton from './TestNotificationsButton';
 
 export const dynamic = 'force-dynamic';
 
-const STATUS_FILTERS = ['all', 'pending', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'];
+const STATUS_FILTERS = ['all', 'pending', 'pending_alipay', 'pending_review', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: { status?: string; q?: string } }) {
   const admin = createAdminClient();
@@ -14,7 +15,19 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
   let query = admin.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
   if (status !== 'all') query = query.eq('status', status);
-  if (q) query = query.or(`customer_email.ilike.%${q}%,customer_name.ilike.%${q}%,id.ilike.%${q}%`);
+  if (q) {
+    const idFilter = parseOrderIdFilter(q);
+    if (idFilter?.type === 'uuid') {
+      query = query.eq('id', idFilter.value);
+    } else if (idFilter?.type === 'prefix') {
+      query = query.gte('id', idFilter.min).lte('id', idFilter.max);
+    } else {
+      const safeQ = escapeIlike(q.replace(/[,()]/g, ' ').trim());
+      if (safeQ) {
+        query = query.or(`customer_email.ilike.%${safeQ}%,customer_name.ilike.%${safeQ}%`);
+      }
+    }
+  }
 
   const { data: orders } = await query;
   const list = orders ?? [];
@@ -130,12 +143,14 @@ function Td({ children, className, style }: any) {
 }
 
 const STATUS_STYLES: Record<string, { bg: string; color: string }> = {
-  paid:      { bg: 'rgba(45,90,61,0.12)',   color: '#2D5A3D' },
-  pending:   { bg: 'rgba(186,117,23,0.12)', color: '#8B5E0F' },
-  shipped:   { bg: 'rgba(74,128,96,0.15)',  color: '#2D5A3D' },
-  delivered: { bg: 'rgba(45,90,61,0.18)',   color: '#2D5A3D' },
-  cancelled: { bg: 'rgba(92,26,26,0.1)',    color: '#5C1A1A' },
-  refunded:  { bg: 'rgba(168,152,104,0.15)', color: '#6B5730' },
+  paid:           { bg: 'rgba(45,90,61,0.12)',    color: '#2D5A3D' },
+  pending:        { bg: 'rgba(186,117,23,0.12)',  color: '#8B5E0F' },
+  pending_alipay: { bg: 'rgba(186,117,23,0.12)',  color: '#8B5E0F' },
+  pending_review: { bg: 'rgba(186,117,23,0.12)',  color: '#8B5E0F' },
+  shipped:        { bg: 'rgba(74,128,96,0.15)',   color: '#2D5A3D' },
+  delivered:      { bg: 'rgba(45,90,61,0.18)',    color: '#2D5A3D' },
+  cancelled:      { bg: 'rgba(92,26,26,0.1)',     color: '#5C1A1A' },
+  refunded:       { bg: 'rgba(168,152,104,0.15)', color: '#6B5730' },
 };
 
 function StatusBadge({ status }: { status: string }) {

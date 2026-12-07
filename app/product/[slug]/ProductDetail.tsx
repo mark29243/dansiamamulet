@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import SafeImage from '@/components/SafeImage';
 import SwipeableGallery from '@/components/SwipeableGallery';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ import { useRecentlyViewed } from '@/components/RecentlyViewedProvider';
 import { trackViewItem } from '@/lib/gtm';
 
 export default function ProductDetail({ product: p, related = [] }: { product: Product; related?: Product[] }) {
+  const router = useRouter();
   const { lang } = useLang();
   const { add } = useCart();
   const { toast } = useToast();
@@ -87,12 +89,14 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
     if (p.stock < 1) return;
     add({
       product_id: p.id,
+      slug: p.slug,
       name: p.name,
       name_th: p.name_th,
       name_zh: p.name_zh,
       price: displayPrice,
       image: p.images[0] ?? '',
       qty,
+      maxStock: p.stock,
     });
     toast(t.product.addedToCart, 'success');
   }
@@ -101,14 +105,16 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
     if (p.stock < 1) return;
     add({
       product_id: p.id,
+      slug: p.slug,
       name: p.name,
       name_th: p.name_th,
       name_zh: p.name_zh,
       price: displayPrice,
       image: p.images[0] ?? '',
       qty,
+      maxStock: p.stock,
     });
-    window.location.href = '/checkout';
+    router.push('/checkout');
   }
 
   async function handleShare() {

@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { createAdminClient } from '@/lib/supabase/server';
-import { sendOrderConfirmation, sendAdminOrderNotification } from '@/lib/email';
-import { sendLineNewOrderNotification, sendLineSoldNotification } from '@/lib/line';
+import { sendOrderConfirmation, sendAdminOrderNotification, sendAdminOversellNotification } from '@/lib/email';
+import { sendLineNewOrderNotification, sendLineSoldNotification, sendLineOversellNotification } from '@/lib/line';
+import { buildAccountingSaleRows } from '@/lib/order-query';
 import type { Order } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -76,8 +77,19 @@ export async function POST(req: Request) {
           .single();
 
         if (updateErr || !order) {
+          const { data: existingOrder } = await admin
+            .from('orders')
+            .select('status')
+            .eq('id', orderId)
+            .maybeSingle();
+
+          if (existingOrder && ['paid', 'shipped', 'delivered', 'pending_review', 'refunded'].includes(existingOrder.status)) {
+            console.log(`[webhook] Order ${orderId.slice(0, 8)} already processed with status=${existingOrder.status}`);
+            break;
+          }
+
           console.error('[webhook] Order update failed:', updateErr);
-          break;
+          return NextResponse.json({ error: 'Order update failed' }, { status: 500 });
         }
 
         // 2. Atomically decrement stock via RPC (prevents oversell race)
@@ -91,30 +103,21 @@ export async function POST(req: Request) {
               status: 'pending_review',
             })
             .eq('id', orderId);
+
+          await Promise.allSettled([
+            sendLineOversellNotification(order as Order, stockErr.message),
+            sendAdminOversellNotification(order as Order, stockErr.message),
+          ]);
+          break;
         }
 
-        // 3. Auto-sync to accounting
+        // 3. Auto-sync to accounting (prorate discount across items)
         try {
           // Check if already exists to prevent duplicates
           const { data: existing } = await admin.from('accounting_records').select('id').eq('order_id', order.id).limit(1);
-          
+
           if (!existing || existing.length === 0) {
-            const accountingInserts = order.items.map((item: any) => {
-              const qty = item.qty || item.quantity || 1;
-              const rows = [];
-              for (let i = 0; i < qty; i++) {
-                rows.push({
-                  date: new Date().toISOString().split('T')[0],
-                  type: 'SALE',
-                  category: 'หน้าเว็บ',
-                  product_name: item.name,
-                  amount: item.price / 100,
-                  cost: 0,
-                  order_id: order.id,
-                });
-              }
-              return rows;
-            }).flat();
+            const accountingInserts = buildAccountingSaleRows(order, 'หน้าเว็บ');
 
             if (accountingInserts.length > 0) {
               const { error: accErr } = await admin.from('accounting_records').insert(accountingInserts);
@@ -196,10 +199,10 @@ export async function POST(req: Request) {
             .update({ status: 'cancelled' })
             .eq('id', orderId)
             .in('status', ['pending', 'pending_alipay']);
-          // Release the discount code so the customer can use it again
+          // Release the single-use discount code so the customer can use it again
           await admin
             .from('discount_codes')
-            .update({ used_at: null, order_id: null })
+            .update({ used: false, used_at: null, order_id: null })
             .eq('order_id', orderId);
           console.log(`[webhook] Order ${orderId.slice(0, 8)} cancelled (${event.type})`);
         }

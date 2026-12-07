@@ -22,12 +22,14 @@ export type Product = {
 
 export type CartItem = {
   product_id: number;
+  slug?: string;
   name: string;
   name_th?: string | null;
   name_zh?: string | null;
   price: number;
   image: string;
   qty: number;
+  maxStock?: number;
 };
 
 export type Order = {
@@ -41,6 +43,8 @@ export type Order = {
   subtotal: number;
   shipping_cost: number;
   total: number;
+  discount_amount?: number | null;
+  discount_code?: string | null;
   currency: string;
   stripe_session_id: string | null;
   stripe_payment_id: string | null;

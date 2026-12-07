@@ -22,6 +22,7 @@ type TrackOrder = {
   total: number;
   currency: string;
   tracking_number: string | null;
+  tracking_url?: string | null;
   carrier: string | null;
   shipping_address: { line1: string; line2?: string; city: string; postal_code: string; country: string };
   created_at: string;
@@ -29,17 +30,32 @@ type TrackOrder = {
 };
 
 const CARRIER_LINKS: Record<string, string> = {
-  'thaipost':  'https://track.thailandpost.co.th/?trackNumber=',
+  'thaipost':      'https://track.thailandpost.co.th/?trackNumber=',
   'thailand post': 'https://track.thailandpost.co.th/?trackNumber=',
-  'ems':       'https://track.thailandpost.co.th/?trackNumber=',
-  'kerry':     'https://th.kerryexpress.com/en/track/?track=',
-  'flash':     'https://www.flashexpress.co.th/tracking/?se=',
-  'dhl':       'https://www.dhl.com/th-en/home/tracking.html?tracking-id=',
-  'fedex':     'https://www.fedex.com/fedextrack/?trknbr=',
-  'j&t':       'https://www.jtexpressth.com/track?',
+  'ems':           'https://track.thailandpost.co.th/?trackNumber=',
+  'epacket':       'https://track.thailandpost.co.th/?trackNumber=',
+  'spa':           'https://track.thailandpost.co.th/?trackNumber=',
+  'kerry':         'https://th.kerryexpress.com/en/track/?track=',
+  'flash':         'https://www.flashexpress.co.th/tracking/?se=',
+  'dhl':           'https://www.dhl.com/th-en/home/tracking.html?tracking-id=',
+  'fedex':         'https://www.fedex.com/fedextrack/?trknbr=',
+  'j&t':           'https://www.jtexpress.co.th/service/track?bills=',
 };
 
-function getTrackingUrl(carrier: string, trackingNo: string): string | null {
+function safeTrackingHref(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getTrackingUrl(carrier: string | null | undefined, trackingNo: string, storedUrl?: string | null): string | null {
+  const explicit = safeTrackingHref(storedUrl);
+  if (explicit) return explicit;
+  if (!carrier) return null;
   const key = carrier.toLowerCase();
   for (const [k, url] of Object.entries(CARRIER_LINKS)) {
     if (key.includes(k)) return url + encodeURIComponent(trackingNo);
@@ -120,6 +136,9 @@ export default function TrackContent() {
       setOrderId(qOrder.toUpperCase());
       setEmail(qEmail);
       lookup(qOrder, qEmail);
+    } else if (qOrder) {
+      autoLooked.current = true;
+      setOrderId(qOrder.toUpperCase());
     } else {
       autoLooked.current = true;
       createClient().auth.getUser().then(({ data: { user } }) => {
@@ -137,8 +156,8 @@ export default function TrackContent() {
   const orderNo = order ? order.id.slice(0, 8).toUpperCase() : '';
   const activeStep = order ? STATUS_STEPS.indexOf(order.status as any) : -1;
   const isCancelled = order?.status === 'cancelled' || order?.status === 'refunded';
-  const trackingUrl = order?.tracking_number && order?.carrier
-    ? getTrackingUrl(order.carrier, order.tracking_number) : null;
+  const trackingUrl = order?.tracking_number
+    ? getTrackingUrl(order.carrier, order.tracking_number, order.tracking_url) : null;
 
   return (
     <div className="container" style={{ padding: '40px 24px 80px', maxWidth: 680 }}>

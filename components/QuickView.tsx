@@ -81,12 +81,14 @@ export default function QuickView({ product, onClose }: { product: Product | nul
     if (!product || product.stock < 1) return;
     add({
       product_id: product.id,
+      slug: product.slug,
       name: product.name,
       name_th: product.name_th,
       name_zh: product.name_zh,
       price: displayPrice,
       image: product.images[0] ?? '',
       qty,
+      maxStock: product.stock,
     });
     toast(t.product.addedToCart, 'success');
     onClose();

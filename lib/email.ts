@@ -131,6 +131,14 @@ export async function sendOrderConfirmation(order: Order): Promise<EmailResult> 
         <td style="padding:10px 0;color:#6B5730;font-size:13px;">Subtotal</td>
         <td style="padding:10px 0;text-align:right;color:#6B5730;">${formatPrice(order.subtotal)}</td>
       </tr>
+      ${
+        Number(order.discount_amount) > 0
+          ? `<tr>
+        <td style="padding:6px 0;color:#2D5A3D;font-size:13px;">Discount${order.discount_code ? ` (${escapeHtml(order.discount_code)})` : ''}</td>
+        <td style="padding:6px 0;text-align:right;color:#2D5A3D;font-weight:600;">-${formatPrice(Number(order.discount_amount))}</td>
+      </tr>`
+          : ''
+      }
       <tr>
         <td style="padding:6px 0;color:#6B5730;font-size:13px;">Shipping</td>
         <td style="padding:6px 0;text-align:right;color:#6B5730;">${order.shipping_cost === 0 ? 'FREE' : formatPrice(order.shipping_cost)}</td>
@@ -190,6 +198,12 @@ export async function sendAdminOrderNotification(order: Order): Promise<EmailRes
     </p>
     <table style="width:100%;border-collapse:collapse;margin:16px 0;">
       ${itemsHtml}
+      ${
+        Number(order.discount_amount) > 0
+          ? `<tr><td style="padding:8px 0;color:#2D5A3D;">Discount${order.discount_code ? ` (${escapeHtml(order.discount_code)})` : ''}</td><td style="padding:8px 0;text-align:right;color:#2D5A3D;font-weight:600;">-${formatPrice(Number(order.discount_amount))}</td></tr>`
+          : ''
+      }
+      <tr><td style="padding:8px 0;color:#6B5730;">Shipping</td><td style="padding:8px 0;text-align:right;color:#6B5730;">${order.shipping_cost === 0 ? 'FREE' : formatPrice(order.shipping_cost)}</td></tr>
       <tr><td style="padding:10px 0;border-top:2px solid #C9A84C;font-weight:600;color:#2A1E06;">Total</td><td style="padding:10px 0;border-top:2px solid #C9A84C;text-align:right;color:#8B6914;font-weight:600;font-size:18px;">${formatPrice(order.total)}</td></tr>
     </table>
     <p style="color:#6B5730;font-size:14px;line-height:1.7;">
@@ -208,6 +222,36 @@ export async function sendAdminOrderNotification(order: Order): Promise<EmailRes
   return send(adminRecipients, `🛒 New Order #${orderNo} — ฿${(order.total / 100).toLocaleString()}`, html);
 }
 
+/** Notify admin urgently when payment cleared but stock deduction failed (oversell risk). */
+export async function sendAdminOversellNotification(order: Order, reason: string): Promise<EmailResult> {
+  const adminRecipients = getAdminRecipients();
+  const orderNo = order.id.slice(0, 8).toUpperCase();
+  const adminOrderUrl = `${getSiteUrl()}/admin/orders/${order.id}`;
+
+  const html = baseEmail(
+    'OVERSELL ALERT',
+    `
+    <p style="color:#B91C1C;font-size:18px;font-weight:700;">🚨 Oversell Alert — Order #${orderNo}</p>
+    <p style="color:#2A1E06;font-size:14px;line-height:1.7;">
+      Stripe payment cleared, but stock deduction failed. The order has been set to <strong>pending_review</strong>, and customer confirmation email &amp; accounting sync were skipped.
+    </p>
+    <p style="color:#6B5730;font-size:14px;line-height:1.7;">
+      <strong>Customer:</strong> ${escapeHtml(order.customer_name || '-')} (${escapeHtml(order.customer_email)})<br>
+      ${order.customer_phone ? `<strong>Phone:</strong> ${escapeHtml(order.customer_phone)}<br>` : ''}
+      <strong>Total Paid:</strong> ${formatPrice(order.total)}<br>
+      <strong>Error:</strong> ${escapeHtml(reason)}
+    </p>
+    <div style="text-align:center;margin:24px 0;">
+      <a href="${escapeHtml(adminOrderUrl)}" style="display:inline-block;background:#B91C1C;color:#fff;text-decoration:none;padding:10px 24px;font-size:13px;font-weight:600;border-radius:4px;">
+        Review Order #${orderNo} in Admin
+      </a>
+    </div>
+    `
+  );
+
+  return send(adminRecipients, `🚨 OVERSELL ALERT — Order #${orderNo} requires immediate review`, html);
+}
+
 /** Notify admin by email when a customer uploads an Alipay / manual payment slip. */
 export async function sendAdminSlipUploadedNotification(order: {
   id: string;
@@ -216,6 +260,7 @@ export async function sendAdminSlipUploadedNotification(order: {
   customer_phone?: string | null;
   total: number;
   payment_slip_url?: string | null;
+  cnyAmount?: string | null;
 }): Promise<EmailResult> {
   const adminRecipients = getAdminRecipients();
   const orderNo = order.id.slice(0, 8).toUpperCase();
@@ -229,7 +274,7 @@ export async function sendAdminSlipUploadedNotification(order: {
       <strong>${escapeHtml(order.customer_name || '-')}</strong><br>
       ${escapeHtml(order.customer_email)}<br>
       ${order.customer_phone ? escapeHtml(order.customer_phone) + '<br>' : ''}
-      Total: <strong style="color:#8B6914;">${formatPrice(order.total)}</strong>
+      Total: <strong style="color:#8B6914;">${formatPrice(order.total)}${order.cnyAmount ? ` (¥${escapeHtml(order.cnyAmount)} CNY)` : ''}</strong>
     </p>
     ${
       order.payment_slip_url

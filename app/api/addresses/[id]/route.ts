@@ -7,6 +7,9 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const id = Number(params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: 'Invalid address ID' }, { status: 400 });
+  }
   const body = await req.json();
   const { label, name, phone, address, city, province, postal_code, country, is_default } = body;
 
@@ -41,7 +44,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       city: city?.trim() || null,
       province: province?.trim() || null,
       postal_code: postal_code?.trim() || null,
-      country: country?.trim() || 'Thailand',
+      country: country?.trim() || 'TH',
       is_default: is_default ?? false,
     })
     .eq('id', id)
@@ -59,6 +62,9 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const id = Number(params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: 'Invalid address ID' }, { status: 400 });
+  }
   const { error } = await supabase
     .from('addresses')
     .delete()

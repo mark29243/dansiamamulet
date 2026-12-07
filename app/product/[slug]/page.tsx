@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { createPublicClient } from '@/lib/supabase/server';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type { Product } from '@/lib/types';
 import ProductDetail from './ProductDetail';
 import ViewTracker from './ViewTracker';
@@ -8,14 +8,15 @@ import ViewTracker from './ViewTracker';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
 
 const SHIPPING_COUNTRIES = [
-  'TH', 'SG', 'MY', 'HK', 'TW', 'CN', 'KR', 'VN', 'ID', 'PH', 'JP',
+  'TH', 'US', 'SG', 'MY', 'HK', 'TW', 'CN', 'KR', 'VN', 'ID', 'PH', 'JP',
   'GB', 'FR', 'NZ', 'AU', 'DE', 'NL', 'IT', 'ES', 'CA',
 ];
 
-const INTL_SHIPPING_BANDS: Array<{ countries: string[]; rate: string }> = [
+const INTL_SHIPPING_BANDS: Array<{ countries: string[]; rate: string; minDays?: number; maxDays?: number }> = [
   { countries: ['SG', 'MY', 'HK', 'TW', 'CN', 'KR', 'VN', 'ID', 'PH'], rate: '175' },
   { countries: ['JP'], rate: '189' },
   { countries: ['GB', 'FR', 'NZ'], rate: '239' },
+  { countries: ['US'], rate: '245', minDays: 10, maxDays: 21 },
   { countries: ['AU'], rate: '250' },
   { countries: ['DE', 'NL'], rate: '260' },
   { countries: ['IT', 'ES', 'CA'], rate: '290' },
@@ -62,15 +63,28 @@ export async function generateStaticParams() {
 }
 
 // Deduplicate query so generateMetadata and ProductPage share the exact same fetch
-const getProduct = cache(async (slug: string): Promise<Product | null> => {
+const getProduct = cache(async (slugOrId: string): Promise<Product | null> => {
   const supabase = createPublicClient();
   const { data } = await supabase
     .from('products')
     .select('*')
-    .eq('slug', slug)
+    .eq('slug', slugOrId)
     .eq('published', true)
-    .single();
-  return (data as Product) || null;
+    .maybeSingle();
+
+  if (data) return data as Product;
+
+  if (/^\d+$/.test(slugOrId)) {
+    const { data: byId } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', Number(slugOrId))
+      .eq('published', true)
+      .maybeSingle();
+    if (byId) return byId as Product;
+  }
+
+  return null;
 });
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
@@ -82,7 +96,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const desc = (isEnglishShort ? p.short : null)
     || p.description?.slice(0, 160)
     || p.name;
-  const canonicalUrl = `${siteUrl}/product/${params.slug}`;
+  const canonicalUrl = `${siteUrl}/product/${p.slug || params.slug}`;
   return {
     title: p.name,
     description: desc,
@@ -107,6 +121,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function ProductPage({ params }: { params: { slug: string } }) {
   const p = await getProduct(params.slug);
   if (!p) notFound();
+  if (p.slug && p.slug !== params.slug) {
+    permanentRedirect(`/product/${p.slug}`);
+  }
 
   const supabase = createPublicClient();
 
@@ -140,7 +157,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       },
       shippingDetails: [
         buildShippingDetail(['TH'], price >= 1000 ? '0' : '50', 1, 3),
-        ...INTL_SHIPPING_BANDS.map((b) => buildShippingDetail(b.countries, b.rate, 7, 15)),
+        ...INTL_SHIPPING_BANDS.map((b) => buildShippingDetail(b.countries, b.rate, b.minDays ?? 7, b.maxDays ?? 15)),
       ],
     },
     category: p.category,

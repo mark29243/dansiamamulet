@@ -16,7 +16,7 @@ import { trackBeginCheckout } from '@/lib/gtm';
 const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 domestic only
 
 export default function CheckoutPage() {
-  const { items, subtotal, hydrated } = useCart();
+  const { items, subtotal, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
   const { toast } = useToast();
   const t = getDict(lang);
@@ -70,6 +70,7 @@ export default function CheckoutPage() {
   }, []);
 
   const couponPrefilledRef = useRef(false);
+  const catalogSyncedRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -83,7 +84,22 @@ export default function CheckoutPage() {
       } catch {}
     }
     if (hydrated && items.length === 0) router.replace('/cart');
-  }, [hydrated, items.length, router]);
+    if (hydrated && items.length > 0 && !catalogSyncedRef.current) {
+      catalogSyncedRef.current = true;
+      fetch('/api/wishlist/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: items.map((i) => i.product_id) }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (Array.isArray(d?.products)) syncCatalog(d.products);
+        })
+        .catch(() => {});
+    }
+  }, [hydrated, items, router, syncCatalog]);
+
+  const hasOutOfStock = items.some((i) => i.maxStock === 0);
 
   const checkoutTrackedRef = useRef(false);
 
@@ -519,7 +535,16 @@ export default function CheckoutPage() {
             )}
           </div>
 
-          <button type="submit" className="btn-gold" disabled={loading || !shippingMethod} style={{ width: '100%', marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          {hasOutOfStock && (
+            <div style={{ marginTop: 12, padding: '10px 12px', background: 'rgba(192,57,43,0.08)', border: '1px solid rgba(192,57,43,0.3)', borderRadius: 6, fontSize: 12, color: '#c0392b', lineHeight: 1.5 }}>
+              {lang === 'th' ? 'สินค้าบางรายการในตะกร้าหมดแล้ว ' : lang === 'zh' ? '购物车中部分商品已售罄，' : 'Some items in your cart are out of stock. '}
+              <Link href="/cart" style={{ textDecoration: 'underline', fontWeight: 600, color: '#c0392b' }}>
+                {lang === 'th' ? 'แก้ไขตะกร้า' : lang === 'zh' ? '修改购物车' : 'Update cart'}
+              </Link>
+            </div>
+          )}
+
+          <button type="submit" className="btn-gold" disabled={loading || !shippingMethod || hasOutOfStock} style={{ width: '100%', marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: hasOutOfStock ? 0.5 : 1 }}>
             {loading ? (
               <><span className="spinner" /> {t.common.loading}</>
             ) : (

@@ -70,12 +70,14 @@ function SearchContent() {
     e.stopPropagation();
     add({
       product_id: p.id,
+      slug: p.slug,
       name: p.name,
       name_th: p.name_th,
       name_zh: p.name_zh,
       price: p.sale_price ?? p.price,
       image: p.images[0] ?? '',
       qty: 1,
+      maxStock: p.stock,
     });
     toast(t.product.addedToCart, 'success');
   }

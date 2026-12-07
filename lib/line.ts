@@ -150,6 +150,11 @@ export async function sendLineNewOrderNotification(
   const destination = [addr.city, addr.postal_code, addr.country].filter(Boolean).join(', ') || '-';
   const carrierText = order.carrier ? ` (${order.carrier})` : '';
 
+  const discountAmount = Number(order.discount_amount ?? 0);
+  const discountLine = discountAmount > 0
+    ? `ส่วนลด${order.discount_code ? ` (${order.discount_code})` : ''}: -${formatBaht(discountAmount)}`
+    : null;
+
   const text = [
     `🛒 ออเดอร์ใหม่หน้าเว็บ #${orderNo}`,
     `ลูกค้า: ${order.customer_name || '-'}`,
@@ -160,6 +165,7 @@ export async function sendLineNewOrderNotification(
     ...(itemLines.length > 0 ? itemLines : ['• (ไม่พบรายการสินค้า)']),
     ``,
     `ค่าสินค้า: ${formatBaht(order.subtotal)}`,
+    discountLine,
     `ค่าส่ง${carrierText}: ${order.shipping_cost === 0 ? 'ฟรี' : formatBaht(order.shipping_cost)}`,
     `ยอดรวมสุทธิ: ${formatBaht(order.total)}`,
     `ปลายทาง: ${destination}`,
@@ -173,6 +179,28 @@ export async function sendLineNewOrderNotification(
   return pushLineMessages([{ type: 'text', text }], `new-order:${orderNo}`);
 }
 
+/** Notify LINE admin/group urgently when payment cleared but stock decrement failed (oversell risk). */
+export async function sendLineOversellNotification(
+  order: Order,
+  reason: string
+): Promise<{ success: boolean; error?: string }> {
+  const orderNo = order.id.slice(0, 8).toUpperCase();
+  const text = [
+    `🚨 [OVERSELL ALERT] ออเดอร์ #${orderNo} ตัดสต็อกไม่สำเร็จ!`,
+    `ลูกค้า: ${order.customer_name || '-'} (${order.customer_email})`,
+    order.customer_phone ? `โทร: ${order.customer_phone}` : null,
+    `ยอดชำระ: ${formatBaht(order.total)}`,
+    `สาเหตุ: ${reason}`,
+    `สถานะถูกตั้งเป็น pending_review (ยังไม่ได้ส่งอีเมลยืนยันให้ลูกค้า)`,
+    `รีบตรวจสอบและติดต่อ/คืนเงิน: ${getSiteUrl()}/admin/orders/${order.id}`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n')
+    .slice(0, 4800);
+
+  return pushLineMessages([{ type: 'text', text }], `oversell:${orderNo}`);
+}
+
 /** Notify LINE admin/group when a customer uploads an Alipay / manual payment slip. */
 export async function sendLineSlipUploadedNotification(order: {
   id: string;
@@ -181,12 +209,14 @@ export async function sendLineSlipUploadedNotification(order: {
   total: number;
   currency?: string | null;
   payment_slip_url?: string | null;
+  cnyAmount?: string | null;
 }): Promise<{ success: boolean; error?: string }> {
   const orderNo = order.id.slice(0, 8).toUpperCase();
+  const cnyPart = order.cnyAmount ? ` / ¥${order.cnyAmount} CNY` : '';
   const text = [
     `🧾 ลูกค้าอัปโหลดสลิปใหม่ #${orderNo}`,
     `ลูกค้า: ${order.customer_name || '-'} (${order.customer_email})`,
-    `ยอดออเดอร์: ${formatBaht(order.total)} (${(order.currency || 'thb').toUpperCase()})`,
+    `ยอดออเดอร์: ${formatBaht(order.total)} (${(order.currency || 'thb').toUpperCase()})${cnyPart}`,
     `กรุณาตรวจสอบสลิปและอนุมัติในแอดมิน:`,
     `${getSiteUrl()}/admin/orders/${order.id}`,
   ]

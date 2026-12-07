@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import SafeImage from '@/components/SafeImage';
 import { useCart } from '@/components/CartProvider';
@@ -13,10 +14,32 @@ import RecentlyViewedRow from '@/components/RecentlyViewedRow';
 const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 — domestic (Thailand) only
 
 export default function CartPage() {
-  const { items, setQty, remove, subtotal, count, clear } = useCart();
+  const { items, setQty, remove, subtotal, count, clear, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
   const { toast } = useToast();
   const t = getDict(lang);
+  const syncedIdsRef = useRef('');
+
+  useEffect(() => {
+    if (!hydrated || items.length === 0) return;
+    const ids = items.map((i) => i.product_id).sort((a, b) => a - b);
+    const key = ids.join(',');
+    if (syncedIdsRef.current === key) return;
+    syncedIdsRef.current = key;
+
+    fetch('/api/wishlist/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.products)) syncCatalog(d.products);
+      })
+      .catch(() => {});
+  }, [hydrated, items, syncCatalog]);
+
+  const hasOutOfStock = items.some((i) => i.maxStock === 0);
 
   const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
@@ -89,6 +112,9 @@ export default function CartPage() {
           <div className="card" style={{ padding: '4px 20px' }}>
             {items.map((item, idx) => {
               const itemName = lang === 'th' ? (item.name_th || item.name) : item.name;
+              const productHref = `/product/${item.slug || item.product_id}`;
+              const isOos = item.maxStock === 0;
+              const atMaxStock = typeof item.maxStock === 'number' && item.maxStock > 0 && item.qty >= item.maxStock;
               return (
                 <div
                   key={item.product_id}
@@ -99,16 +125,26 @@ export default function CartPage() {
                   }}
                   className="cart-item"
                 >
-                  <Link href={`/product/${item.product_id}`} style={{ width: 80, height: 80, background: 'var(--cream-dark)', overflow: 'hidden', borderRadius: 'var(--radius)', flexShrink: 0 }}>
+                  <Link href={productHref} style={{ width: 80, height: 80, background: 'var(--cream-dark)', overflow: 'hidden', borderRadius: 'var(--radius)', flexShrink: 0 }}>
                     {item.image && (
                       <SafeImage src={item.image} alt={itemName} width={80} height={80} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     )}
                   </Link>
 
                   <div>
-                    <Link href={`/product/${item.product_id}`} className="serif" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.5, color: 'var(--text)', display: 'block', marginBottom: 4 }}>
+                    <Link href={productHref} className="serif" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.5, color: 'var(--text)', display: 'block', marginBottom: 4 }}>
                       {itemName}
                     </Link>
+                    {isOos && (
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#c0392b', marginBottom: 6 }}>
+                        {lang === 'th' ? '✕ สินค้าหมดแล้ว กรุณาลบออกจากตะกร้า' : lang === 'zh' ? '✕ 已售罄，请从购物车移除' : '✕ Out of stock — please remove this item'}
+                      </div>
+                    )}
+                    {!isOos && typeof item.maxStock === 'number' && item.maxStock > 0 && item.maxStock <= 3 && (
+                      <div style={{ fontSize: 11, color: 'var(--gold-dark)', marginBottom: 4 }}>
+                        {lang === 'th' ? `คงเหลือ ${item.maxStock} ชิ้น` : lang === 'zh' ? `仅剩 ${item.maxStock} 件` : `Only ${item.maxStock} left in stock`}
+                      </div>
+                    )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <span className="serif" style={{ fontSize: 16, color: 'var(--gold-dark)', fontWeight: 600 }}>
                       {formatPrice(item.price, lang)}
@@ -117,7 +153,20 @@ export default function CartPage() {
                     <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--cream-dark)', borderRadius: 'var(--radius)' }}>
                       <button onClick={() => setQty(item.product_id, item.qty - 1)} style={qtyBtnStyle} aria-label={`Decrease ${item.name}`}>−</button>
                       <span style={{ padding: '0 12px', fontSize: 14, fontWeight: 600, minWidth: 30, textAlign: 'center' }}>{item.qty}</span>
-                      <button onClick={() => setQty(item.product_id, item.qty + 1)} style={qtyBtnStyle} aria-label={`Increase ${item.name}`}>＋</button>
+                      <button
+                        onClick={() => {
+                          if (atMaxStock) {
+                            toast(lang === 'th' ? `มีสินค้าในสต็อกเพียง ${item.maxStock} ชิ้น` : `Only ${item.maxStock} in stock`, 'info');
+                            return;
+                          }
+                          setQty(item.product_id, item.qty + 1);
+                        }}
+                        disabled={isOos || atMaxStock}
+                        style={{ ...qtyBtnStyle, opacity: isOos || atMaxStock ? 0.35 : 1, cursor: isOos || atMaxStock ? 'not-allowed' : 'pointer' }}
+                        aria-label={`Increase ${item.name}`}
+                      >
+                        ＋
+                      </button>
                     </div>
                     <button
                       onClick={() => { remove(item.product_id); toast(t.cart.removed, 'info'); }}
@@ -169,9 +218,20 @@ export default function CartPage() {
             </span>
           </div>
 
-          <Link href="/checkout" className="btn-gold" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', marginTop: 20, width: '100%' }}>
-            <IcoLock size={14} /> {t.cart.checkout}
-          </Link>
+          {hasOutOfStock ? (
+            <button
+              type="button"
+              onClick={() => toast(lang === 'th' ? 'กรุณาลบสินค้าที่หมดสต็อกออกก่อนชำระเงิน' : lang === 'zh' ? '请先移除售罄商品再结账' : 'Please remove out-of-stock items before checking out', 'error')}
+              className="btn-gold"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', marginTop: 20, width: '100%', opacity: 0.6 }}
+            >
+              <IcoLock size={14} /> {t.cart.checkout}
+            </button>
+          ) : (
+            <Link href="/checkout" className="btn-gold" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', marginTop: 20, width: '100%' }}>
+              <IcoLock size={14} /> {t.cart.checkout}
+            </Link>
+          )}
 
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="trust-pill" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IcoLock size={12} /> SSL Secure Checkout</div>

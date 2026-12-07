@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sendOrderConfirmation, sendOrderShipped } from '@/lib/email';
 import { sendLineSoldNotification } from '@/lib/line';
+import { buildAccountingSaleRows } from '@/lib/order-query';
 import type { Order } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -38,9 +39,28 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
   const { data: prev } = await ctx.admin
     .from('orders')
-    .select('status')
+    .select('status, items, subtotal, discount_amount')
     .eq('id', params.id)
     .single();
+
+  if (!prev) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+
+  const isFirstTransitionToPaid =
+    status === 'paid' && ['pending', 'pending_alipay', 'pending_review'].includes(prev.status);
+
+  // Decrement stock BEFORE marking paid so out-of-stock approvals fail cleanly without corrupting state
+  if (isFirstTransitionToPaid) {
+    const { error: stockErr } = await ctx.admin.rpc('decrement_stock', { items: prev.items });
+    if (stockErr) {
+      console.error('[admin] Stock decrement failed on manual approval:', stockErr.message);
+      return NextResponse.json(
+        { error: `Insufficient stock: ${stockErr.message}` },
+        { status: 409 }
+      );
+    }
+  }
 
   const { data, error } = await ctx.admin
     .from('orders')
@@ -55,40 +75,20 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
   console.log('[audit] order-update', { admin: ctx.user.id, orderId: params.id, updates });
 
-  // Sync to accounting, decrement stock, and notify only on first transition to paid
-  if (status === 'paid' && prev?.status !== 'paid') {
-    // 1. Decrement stock
-    try {
-      const { error: stockErr } = await ctx.admin.rpc('decrement_stock', { items: data.items });
-      if (stockErr) {
-        console.error('[admin] Stock decrement failed on manual approval:', stockErr.message);
-      }
-    } catch (sErr: any) {
-      console.warn('[admin] Stock decrement error:', sErr.message);
-    }
+  if (status === 'cancelled' && prev.status !== 'cancelled') {
+    await ctx.admin
+      .from('discount_codes')
+      .update({ used: false, used_at: null, order_id: null })
+      .eq('order_id', params.id);
+  }
 
-    // 2. Sync to accounting
+  // Sync to accounting and notify only on first transition from unpaid to paid
+  if (isFirstTransitionToPaid) {
+    // 1. Sync to accounting (with prorated discount deduction)
     try {
-      // check if already exists to prevent duplicates
       const { data: existing } = await ctx.admin.from('accounting_records').select('id').eq('order_id', params.id).limit(1);
       if (!existing || existing.length === 0) {
-        const accountingInserts = (data.items || []).map((item: any) => {
-          const qty = item.qty || item.quantity || 1;
-          const rows = [];
-          for (let i = 0; i < qty; i++) {
-            rows.push({
-              date: new Date().toISOString().split('T')[0],
-              type: 'SALE',
-              category: 'แอดมินอนุมัติ',
-              product_name: item.name,
-              amount: item.price / 100, // Price in DB is satang -> convert to Baht
-              cost: 0,
-              order_id: params.id,
-            });
-          }
-          return rows;
-        }).flat();
-
+        const accountingInserts = buildAccountingSaleRows(data, 'แอดมินอนุมัติ');
         if (accountingInserts.length > 0) {
           await ctx.admin.from('accounting_records').insert(accountingInserts);
         }
@@ -97,7 +97,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       console.warn('[admin] Accounting sync failed:', e);
     }
 
-    // 3. Notify customer confirmation email & LINE sold-out alerts for zero-stock items
+    // 2. Notify customer confirmation email & LINE sold-out alerts for zero-stock items
     const productIds = Array.from(
       new Set(
         (Array.isArray(data.items) ? data.items : [])

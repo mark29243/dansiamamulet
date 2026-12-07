@@ -36,13 +36,29 @@ const CARRIER_LINKS: Record<string, string> = {
   'thaipost':      'https://track.thailandpost.co.th/?trackNumber=',
   'thailand post': 'https://track.thailandpost.co.th/?trackNumber=',
   'ems':           'https://track.thailandpost.co.th/?trackNumber=',
+  'epacket':       'https://track.thailandpost.co.th/?trackNumber=',
+  'spa':           'https://track.thailandpost.co.th/?trackNumber=',
   'kerry':         'https://th.kerryexpress.com/en/track/?track=',
   'flash':         'https://www.flashexpress.co.th/tracking/?se=',
+  'j&t':           'https://www.jtexpress.co.th/service/track?bills=',
   'dhl':           'https://www.dhl.com/th-en/home/tracking.html?tracking-id=',
   'fedex':         'https://www.fedex.com/fedextrack/?trknbr=',
 };
 
-function getTrackingUrl(carrier: string, trackingNo: string): string | null {
+function safeTrackingHref(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getTrackingUrl(carrier: string | null | undefined, trackingNo: string, storedUrl?: string | null): string | null {
+  const explicit = safeTrackingHref(storedUrl);
+  if (explicit) return explicit;
+  if (!carrier) return null;
   const key = carrier.toLowerCase();
   for (const [k, url] of Object.entries(CARRIER_LINKS)) {
     if (key.includes(k)) return url + encodeURIComponent(trackingNo);
@@ -54,9 +70,17 @@ const PROGRESS_STEPS = ['paid', 'shipped', 'delivered'] as const;
 
 const LABELS = ['Home', 'Work', 'Other', 'Holiday'];
 
-const emptyForm = { label: 'Home', name: '', phone: '', address: '', city: '', province: '', postal_code: '', country: 'Thailand', is_default: false };
+const emptyForm = { label: 'Home', name: '', phone: '', address: '', city: '', province: '', postal_code: '', country: 'TH', is_default: false };
 
-export default function OrdersClient({ orders, userEmail }: { orders: Order[] | null; userEmail: string | null }) {
+export default function OrdersClient({
+  orders,
+  userEmail,
+  reviewedOrderIds = [],
+}: {
+  orders: Order[] | null;
+  userEmail: string | null;
+  reviewedOrderIds?: string[];
+}) {
   const { lang } = useLang();
   const t = getDict(lang);
   const [signingOut, setSigningOut] = useState(false);
@@ -70,7 +94,8 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewBody, setReviewBody] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [reviewedOrders, setReviewedOrders] = useState<Set<string>>(new Set());
+  const [reviewError, setReviewError] = useState('');
+  const [reviewedOrders, setReviewedOrders] = useState<Set<string>>(() => new Set(reviewedOrderIds));
   const [discountCode, setDiscountCode] = useState<string | null>(null);
   const [myCodes, setMyCodes] = useState<{ code: string; percent: number; free_shipping: boolean; expires_at: string }[]>([]);
 
@@ -137,13 +162,14 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
   async function submitReview() {
     if (!reviewOrderId || reviewBody.trim().length < 10) return;
     setReviewSubmitting(true);
+    setReviewError('');
     try {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ order_id: reviewOrderId, rating: reviewRating, body: reviewBody, lang }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setReviewedOrders((prev) => new Set([...prev, reviewOrderId]));
         setDiscountCode(data.code ?? null);
@@ -151,9 +177,16 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
         setReviewBody('');
         setReviewRating(5);
         fetch('/api/discount/my-codes').then((r) => r.json()).then((d) => { if (Array.isArray(d)) setMyCodes(d); }).catch(() => {});
+      } else {
+        setReviewError(
+          data.error ||
+            (lang === 'th' ? 'ส่งรีวิวไม่สำเร็จ กรุณาลองใหม่' : lang === 'zh' ? '提交评价失败，请重试' : 'Could not submit review. Please try again.')
+        );
       }
     } catch {
-      // network error — button re-enables so user can retry
+      setReviewError(
+        lang === 'th' ? 'เชื่อมต่อไม่ได้ กรุณาลองใหม่' : lang === 'zh' ? '网络错误，请重试' : 'Network error — please try again'
+      );
     } finally {
       setReviewSubmitting(false);
     }
@@ -442,11 +475,16 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
                 />
                 <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 4 }}>{reviewBody.length}/1000</div>
               </div>
+              {reviewError && (
+                <div style={{ marginBottom: 14, padding: '8px 12px', fontSize: 12, color: '#c0392b', background: 'rgba(192,57,43,0.08)', borderRadius: 4 }}>
+                  {reviewError}
+                </div>
+              )}
               <div style={{ display: 'flex', gap: 10 }}>
                 <button onClick={submitReview} disabled={reviewSubmitting || reviewBody.trim().length < 10} className="btn-gold" style={{ fontSize: 13 }}>
                   {reviewSubmitting ? '…' : (lang === 'th' ? 'ส่งรีวิว' : lang === 'zh' ? '提交评价' : 'Submit Review')}
                 </button>
-                <button onClick={() => { setReviewOrderId(null); setReviewBody(''); setReviewRating(5); }} className="btn-outline" style={{ fontSize: 13 }}>
+                <button onClick={() => { setReviewOrderId(null); setReviewBody(''); setReviewRating(5); setReviewError(''); }} className="btn-outline" style={{ fontSize: 13 }}>
                   {lang === 'th' ? 'ยกเลิก' : lang === 'zh' ? '取消' : 'Cancel'}
                 </button>
               </div>
@@ -541,18 +579,21 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
                     )}
 
                     {/* Tracking number */}
-                    {o.tracking_number && (
-                      <div style={{ background: 'rgba(45,90,61,0.06)', border: '1px solid rgba(45,90,61,0.2)', borderRadius: 'var(--radius)', padding: '10px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span style={{ color: 'var(--jade)', display: 'flex' }}><IcoTruck size={15} /></span>
-                        {o.carrier && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.carrier}</span>}
-                        <span style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600, color: 'var(--text)', letterSpacing: 1 }}>{o.tracking_number}</span>
-                        {o.carrier && getTrackingUrl(o.carrier, o.tracking_number) && (
-                          <a href={getTrackingUrl(o.carrier, o.tracking_number)!} target="_blank" rel="noopener noreferrer" className="btn-outline" style={{ padding: '3px 12px', fontSize: 11, marginLeft: 'auto' }}>
-                            {lang === 'th' ? '→ ติดตามพัสดุ' : lang === 'zh' ? '→ 追踪包裹' : '→ Track'}
-                          </a>
-                        )}
-                      </div>
-                    )}
+                    {o.tracking_number && (() => {
+                      const trackLink = getTrackingUrl(o.carrier, o.tracking_number, o.tracking_url);
+                      return (
+                        <div style={{ background: 'rgba(45,90,61,0.06)', border: '1px solid rgba(45,90,61,0.2)', borderRadius: 'var(--radius)', padding: '10px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <span style={{ color: 'var(--jade)', display: 'flex' }}><IcoTruck size={15} /></span>
+                          {o.carrier && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.carrier}</span>}
+                          <span style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 600, color: 'var(--text)', letterSpacing: 1 }}>{o.tracking_number}</span>
+                          {trackLink && (
+                            <a href={trackLink} target="_blank" rel="noopener noreferrer" className="btn-outline" style={{ padding: '3px 12px', fontSize: 11, marginLeft: 'auto' }}>
+                              {lang === 'th' ? '→ ติดตามพัสดุ' : lang === 'zh' ? '→ 追踪包裹' : '→ Track'}
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <ul style={{ listStyle: 'none', marginBottom: 14 }}>
                       {o.items.map((i, k) => (
                         <li key={k} style={{ display: 'flex', gap: 12, padding: '8px 0', alignItems: 'center' }}>
@@ -578,7 +619,7 @@ export default function OrdersClient({ orders, userEmail }: { orders: Order[] | 
                         <span className="serif" style={{ fontSize: 20, fontWeight: 600, color: 'var(--gold-dark)' }}>{formatPrice(o.total, lang)}</span>
                       </div>
                       {['paid', 'shipped', 'delivered'].includes(o.status) && !reviewedOrders.has(o.id) && (
-                        <button onClick={() => setReviewOrderId(o.id)} className="btn-outline" style={{ fontSize: 12, padding: '7px 16px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={() => { setReviewError(''); setReviewOrderId(o.id); }} className="btn-outline" style={{ fontSize: 12, padding: '7px 16px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           ★ {lang === 'th' ? 'เขียนรีวิว' : lang === 'zh' ? '写评价' : 'Write Review'}
                         </button>
                       )}

@@ -57,21 +57,31 @@ export async function POST(req: Request) {
       aggregatedItemsMap.set(item.product_id, existing + item.qty);
     }
 
-    if (!customer?.email || !customer?.name || !customer?.address) {
+    if (
+      typeof customer?.email !== 'string' || !customer.email.trim() ||
+      typeof customer?.name !== 'string' || !customer.name.trim() ||
+      typeof customer?.address !== 'string' || !customer.address.trim() ||
+      typeof customer?.city !== 'string' || !customer.city.trim() ||
+      typeof customer?.postal !== 'string' || !customer.postal.trim() ||
+      typeof customer?.country !== 'string' || customer.country.trim().length !== 2
+    ) {
       return NextResponse.json({ error: 'Missing required customer fields' }, { status: 400 });
     }
+    const normalizedEmail = customer.email.trim().toLowerCase();
+    const normalizedCountry = customer.country.trim().toUpperCase();
     if (
       customer.name.length > 200 ||
-      customer.email.length > 200 ||
+      normalizedEmail.length > 200 ||
       customer.address.length > 500 ||
-      (customer.address2 && customer.address2.length > 500) ||
+      (typeof customer.address2 === 'string' && customer.address2.length > 500) ||
       customer.city.length > 100 ||
       customer.postal.length > 20 ||
-      customer.country.length > 2 ||
-      (customer.phone && customer.phone.length > 30)
+      (typeof customer.phone === 'string' && customer.phone.length > 30)
     ) {
       return NextResponse.json({ error: 'Customer field too long' }, { status: 400 });
     }
+    customer.email = normalizedEmail;
+    customer.country = normalizedCountry;
     if (typeof shipping_cost !== 'number' || shipping_cost < 0 || shipping_cost > 100_000_00) {
       return NextResponse.json({ error: 'Invalid shipping cost' }, { status: 400 });
     }
@@ -169,8 +179,21 @@ export async function POST(req: Request) {
     }
 
     const total = subtotal - discountAmount + shipping_cost;
-
     const isAlipay = payment_method === 'alipay';
+
+    if (total <= 0) {
+      return NextResponse.json(
+        { error: 'Order total after discount must be greater than 0. Please contact support to redeem a 100% reward.' },
+        { status: 400 }
+      );
+    }
+    if (!isAlipay && total < 1000) {
+      return NextResponse.json(
+        { error: 'Minimum online payment amount is ฿10.' },
+        { status: 400 }
+      );
+    }
+
     let cnyRate = 0.20; // fallback
     if (isAlipay) {
       try {
@@ -184,6 +207,10 @@ export async function POST(req: Request) {
     }
     const currency = isAlipay ? 'cny' : 'thb';
     const toUnit = (satang: number) => isAlipay ? Math.round(satang * cnyRate) : satang;
+    const totalCny = isAlipay ? ((total / 100) * cnyRate).toFixed(2) : null;
+    if (isAlipay && Number(totalCny) < 1) {
+      return NextResponse.json({ error: 'Minimum Alipay payment amount is ¥1.00 CNY.' }, { status: 400 });
+    }
 
     // Get current logged-in user (if any)
     const supabase = createClient();
@@ -224,15 +251,15 @@ export async function POST(req: Request) {
       .from('orders')
       .insert({
         user_id: user?.id ?? null,
-        customer_email: customer.email,
-        customer_name: customer.name,
-        customer_phone: customer.phone,
+        customer_email: normalizedEmail,
+        customer_name: customer.name.trim(),
+        customer_phone: customer.phone?.trim() || null,
         shipping_address: {
-          line1: customer.address,
-          line2: customer.address2 || null,
-          city: customer.city,
-          postal_code: customer.postal,
-          country: customer.country,
+          line1: customer.address.trim(),
+          line2: customer.address2?.trim() || null,
+          city: customer.city.trim(),
+          postal_code: customer.postal.trim(),
+          country: normalizedCountry,
         },
         items: canonicalItems,
         subtotal,
@@ -243,6 +270,7 @@ export async function POST(req: Request) {
         total,
         currency: isAlipay ? 'cny' : 'thb',
         status: payment_method === 'alipay' ? 'pending_alipay' : 'pending',
+        notes: isAlipay ? JSON.stringify({ alipay_cny: totalCny, cny_rate: cnyRate }) : null,
       })
       .select('id')
       .single();
@@ -268,7 +296,6 @@ export async function POST(req: Request) {
 
     // Alipay manual payment — skip Stripe, return CNY amount for QR page
     if (payment_method === 'alipay') {
-      const totalCny = ((total / 100) * cnyRate).toFixed(2);
       return NextResponse.json({ type: 'alipay', orderId: order.id, cnyAmount: totalCny });
     }
 

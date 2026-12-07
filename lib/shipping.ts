@@ -25,7 +25,8 @@ export interface ShippingOption {
 // ─── Weight ───────────────────────────────────────────────────────────────────
 
 export function calcWeight(qty: number): number {
-  return 100 + (qty - 1) * 20;
+  const safeQty = Number.isFinite(qty) && qty >= 1 ? Math.floor(qty) : 1;
+  return 100 + (safeQty - 1) * 20;
 }
 
 // ─── Band helpers ─────────────────────────────────────────────────────────────
@@ -192,6 +193,17 @@ export function getShippingOptions(country: string, qty: number): ShippingOption
       estimatedDays: '7–15',
       cost: epacketCost(eZone, weight),
       tracked: true,
+    });
+  }
+
+  if (sZone !== null) {
+    options.push({
+      carrier: 'spa',
+      label: 'Small Packet Air (SPA)',
+      sublabel: 'Economy airmail (untracked)',
+      estimatedDays: '10–21',
+      cost: spaCost(sZone, weight),
+      tracked: false,
     });
   }
 
