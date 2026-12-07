@@ -67,8 +67,8 @@ export async function POST(req: Request) {
         if (!(await rateLimit(`notify-sold-item:${body.table}:${record.id}`, 1, 10 * 60_000))) {
           return NextResponse.json({ ok: true, duplicate: true }, { headers: corsHeaders });
         }
-        await sendLineSoldNotification(record);
-        return NextResponse.json({ ok: true, sent: true }, { headers: corsHeaders });
+        const res = await sendLineSoldNotification(record);
+        return NextResponse.json({ ok: res.success, sent: res.success, error: res.error ?? null }, { headers: corsHeaders });
       }
       return NextResponse.json({ message: 'Ignored: stock did not transition from >0 to 0' }, { headers: corsHeaders });
     }
@@ -120,8 +120,8 @@ export async function POST(req: Request) {
       storage_location: (product as any).storage_location || (product as any).mark_location,
     };
 
-    await sendLineSoldNotification(normalizedProduct);
-    return NextResponse.json({ ok: true, sent: true }, { headers: corsHeaders });
+    const res = await sendLineSoldNotification(normalizedProduct);
+    return NextResponse.json({ ok: res.success, sent: res.success, error: res.error ?? null }, { headers: corsHeaders });
 
   } catch (err: any) {
     console.error('[notify-sold] Error:', err);
@@ -162,8 +162,8 @@ export async function GET(req: Request) {
     }
 
     const sample = products[0];
-    await sendLineSoldNotification(sample);
-    return NextResponse.json({ test: true, sent: true }, { headers: corsHeaders });
+    const res = await sendLineSoldNotification(sample);
+    return NextResponse.json({ test: true, sent: res.success, error: res.error ?? null }, { headers: corsHeaders });
   } catch (err: any) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: corsHeaders });
   }

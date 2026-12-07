@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/server';
 import { formatPrice } from '@/lib/utils';
+import TestNotificationsButton from './TestNotificationsButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,18 +26,21 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           Orders <span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 300 }}>({list.length})</span>
         </h1>
 
-        {/* Search */}
-        <form action="/admin/orders" method="GET" style={{ display: 'flex', gap: 8 }}>
-          {status !== 'all' && <input type="hidden" name="status" value={status} />}
-          <input
-            name="q"
-            className="input"
-            placeholder="Search email, name, order #"
-            defaultValue={q}
-            style={{ minWidth: 240 }}
-          />
-          <button type="submit" className="btn-outline" style={{ padding: '10px 18px' }}>Search</button>
-        </form>
+        {/* Search + Notification Test */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <form action="/admin/orders" method="GET" style={{ display: 'flex', gap: 8 }}>
+            {status !== 'all' && <input type="hidden" name="status" value={status} />}
+            <input
+              name="q"
+              className="input"
+              placeholder="Search email, name, order #"
+              defaultValue={q}
+              style={{ minWidth: 240 }}
+            />
+            <button type="submit" className="btn-outline" style={{ padding: '10px 18px' }}>Search</button>
+          </form>
+          <TestNotificationsButton />
+        </div>
       </div>
 
       {/* Status filter tabs */}

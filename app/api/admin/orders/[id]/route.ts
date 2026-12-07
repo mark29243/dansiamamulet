@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { sendOrderShipped } from '@/lib/email';
+import { sendOrderConfirmation, sendOrderShipped } from '@/lib/email';
+import { sendLineSoldNotification } from '@/lib/line';
 import type { Order } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -35,6 +36,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if (tracking_url !== undefined) updates.tracking_url = String(tracking_url).slice(0, 200);
   if (carrier !== undefined) updates.carrier = String(carrier).slice(0, 50);
 
+  const { data: prev } = await ctx.admin
+    .from('orders')
+    .select('status')
+    .eq('id', params.id)
+    .single();
+
   const { data, error } = await ctx.admin
     .from('orders')
     .update(updates)
@@ -48,8 +55,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
   console.log('[audit] order-update', { admin: ctx.user.id, orderId: params.id, updates });
 
-  // Sync to accounting and decrement stock if marked paid
-  if (status === 'paid') {
+  // Sync to accounting, decrement stock, and notify only on first transition to paid
+  if (status === 'paid' && prev?.status !== 'paid') {
     // 1. Decrement stock
     try {
       const { error: stockErr } = await ctx.admin.rpc('decrement_stock', { items: data.items });
@@ -89,6 +96,49 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     } catch (e) {
       console.warn('[admin] Accounting sync failed:', e);
     }
+
+    // 3. Notify customer confirmation email & LINE sold-out alerts for zero-stock items
+    const productIds = Array.from(
+      new Set(
+        (Array.isArray(data.items) ? data.items : [])
+          .map((i: any) => Number(i?.product_id))
+          .filter((id: number) => Number.isInteger(id) && id > 0)
+      )
+    );
+    let soldOutProducts: any[] = [];
+    if (productIds.length > 0) {
+      const { data: prods, error: prodErr } = await ctx.admin
+        .from('products')
+        .select(
+          'id, name, name_th, stock, images, storage_location, name_lazada, name_shopee, name_shopee2, name_facebook, name_tiktok, name_instagram'
+        )
+        .in('id', productIds);
+      if (prodErr) {
+        console.warn('[admin] Failed to fetch products for LINE sold alert:', prodErr.message);
+      } else {
+        soldOutProducts = (prods ?? []).filter(
+          (p: any) => typeof p.stock === 'number' && p.stock <= 0
+        );
+      }
+    }
+
+    const [custEmailRes, ...soldLineResults] = await Promise.allSettled([
+      sendOrderConfirmation(data as Order),
+      ...soldOutProducts.map((prod) => sendLineSoldNotification(prod)),
+    ]);
+    if (custEmailRes.status === 'rejected') {
+      console.warn('[admin] Customer confirmation email failed:', custEmailRes.reason);
+    } else if (!custEmailRes.value.ok) {
+      console.warn('[admin] Customer confirmation email failed:', custEmailRes.value.error);
+    }
+    soldLineResults.forEach((res, idx) => {
+      const prodId = soldOutProducts[idx]?.id;
+      if (res.status === 'rejected') {
+        console.warn(`[admin] LINE sold alert failed (${prodId}):`, res.reason);
+      } else if (!res.value.success) {
+        console.warn(`[admin] LINE sold alert failed (${prodId}):`, res.value.error);
+      }
+    });
   }
 
   // Send shipping email if requested

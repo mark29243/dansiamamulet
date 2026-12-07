@@ -25,9 +25,9 @@ function getSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com').replace(/\/+$/, '');
 }
 
-/** LINE image messages accept only public HTTPS JPEG or PNG URLs (WebP is rejected). */
-function isLineSupportedImageUrl(url?: string | null): url is string {
-  return typeof url === 'string' && /^https:\/\/.+\.(jpe?g|png)(\?.*)?$/i.test(url);
+/** LINE accepts public HTTPS image URLs; pushLineMessages keeps a text-only fallback if LINE rejects an image. */
+function isHttpsImageUrl(url?: string | null): url is string {
+  return typeof url === 'string' && url.startsWith('https://');
 }
 
 async function sendLinePushRequest(token: string, to: string, messages: any[]): Promise<Response> {
@@ -118,7 +118,7 @@ export async function sendLineSoldNotification(
 
   const messages: any[] = [];
   const firstImage = Array.isArray(product.images) ? product.images[0] : null;
-  if (isLineSupportedImageUrl(firstImage)) {
+  if (isHttpsImageUrl(firstImage)) {
     messages.push({
       type: 'image',
       originalContentUrl: firstImage,
@@ -194,7 +194,7 @@ export async function sendLineSlipUploadedNotification(order: {
     .slice(0, 4800);
 
   const messages: any[] = [];
-  if (isLineSupportedImageUrl(order.payment_slip_url)) {
+  if (isHttpsImageUrl(order.payment_slip_url)) {
     messages.push({
       type: 'image',
       originalContentUrl: order.payment_slip_url,
