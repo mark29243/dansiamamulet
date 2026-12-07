@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { createAdminClient } from '@/lib/supabase/server';
 import { sendOrderConfirmation, sendAdminOrderNotification } from '@/lib/email';
+import { sendLineNewOrderNotification, sendLineSoldNotification } from '@/lib/line';
 import type { Order } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -124,13 +125,61 @@ export async function POST(req: Request) {
           console.warn('[webhook] Accounting sync error:', accE);
         }
 
-        // 4. Send emails (non-blocking)
-        const [emailRes, adminEmailRes] = await Promise.all([
+        // 4. Send email & LINE notifications (non-blocking)
+        const productIds = Array.from(
+          new Set(
+            (Array.isArray(order.items) ? order.items : [])
+              .map((i: any) => Number(i?.product_id))
+              .filter((id: number) => Number.isInteger(id) && id > 0)
+          )
+        );
+        let soldOutProducts: any[] = [];
+        if (productIds.length > 0) {
+          const { data: prods, error: prodFetchErr } = await admin
+            .from('products')
+            .select(
+              'id, name, name_th, stock, images, storage_location, name_lazada, name_shopee, name_shopee2, name_facebook, name_tiktok, name_instagram'
+            )
+            .in('id', productIds);
+          if (prodFetchErr) {
+            console.warn('[webhook] Failed to fetch products for LINE sold alert:', prodFetchErr.message);
+          } else {
+            soldOutProducts = (prods ?? []).filter(
+              (p: any) => typeof p.stock === 'number' && p.stock <= 0
+            );
+          }
+        }
+
+        const [emailRes, adminEmailRes, lineOrderRes, ...lineSoldResults] = await Promise.allSettled([
           sendOrderConfirmation(order as Order),
           sendAdminOrderNotification(order as Order),
+          sendLineNewOrderNotification(order as Order),
+          ...soldOutProducts.map((prod) => sendLineSoldNotification(prod)),
         ]);
-        if (!emailRes.ok) console.warn('[webhook] Customer email failed:', emailRes.error);
-        if (!adminEmailRes.ok) console.warn('[webhook] Admin email failed:', adminEmailRes.error);
+
+        if (emailRes.status === 'rejected') {
+          console.warn('[webhook] Customer email failed:', emailRes.reason);
+        } else if (!emailRes.value.ok) {
+          console.warn('[webhook] Customer email failed:', emailRes.value.error);
+        }
+        if (adminEmailRes.status === 'rejected') {
+          console.warn('[webhook] Admin email failed:', adminEmailRes.reason);
+        } else if (!adminEmailRes.value.ok) {
+          console.warn('[webhook] Admin email failed:', adminEmailRes.value.error);
+        }
+        if (lineOrderRes.status === 'rejected') {
+          console.warn('[webhook] LINE order alert failed:', lineOrderRes.reason);
+        } else if (!lineOrderRes.value.success) {
+          console.warn('[webhook] LINE order alert failed:', lineOrderRes.value.error);
+        }
+        lineSoldResults.forEach((res, idx) => {
+          const prodId = soldOutProducts[idx]?.id;
+          if (res.status === 'rejected') {
+            console.warn(`[webhook] LINE sold alert failed (${prodId}):`, res.reason);
+          } else if (!res.value.success) {
+            console.warn(`[webhook] LINE sold alert failed (${prodId}):`, res.value.error);
+          }
+        });
 
         console.log(`[webhook] ✓ Order ${orderId.slice(0, 8)} marked paid`);
         break;
@@ -172,9 +221,10 @@ export async function POST(req: Request) {
 
     // Record event as processed once handled successfully
     try {
-      await admin
+      const { error: recErr } = await admin
         .from('processed_webhook_events')
-        .insert({ stripe_event_id: event.id, event_type: event.type });
+        .insert({ event_id: event.id, stripe_event_id: event.id, event_type: event.type });
+      if (recErr) console.warn('[webhook] Failed to record processed event:', recErr.message);
     } catch (recErr: any) {
       console.warn('[webhook] Failed to record processed event:', recErr.message);
     }

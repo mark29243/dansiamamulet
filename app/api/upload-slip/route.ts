@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { rateLimit, getIp } from '@/lib/rate-limit';
 import { checkOrigin } from '@/lib/csrf';
+import { sendLineSlipUploadedNotification } from '@/lib/line';
+import { sendAdminSlipUploadedNotification } from '@/lib/email';
 
 export const runtime = 'nodejs';
 
@@ -38,7 +40,7 @@ export async function POST(req: Request) {
 
     const { data: order } = await admin
       .from('orders')
-      .select('id, status, customer_email')
+      .select('id, status, customer_email, customer_name, customer_phone, total, currency')
       .eq('id', orderId)
       .single();
 
@@ -76,6 +78,25 @@ export async function POST(req: Request) {
         status: 'pending_review',
       })
       .eq('id', orderId);
+
+    const slipOrder = {
+      ...order,
+      payment_slip_url: publicUrl,
+    };
+    const [lineSlipRes, emailSlipRes] = await Promise.allSettled([
+      sendLineSlipUploadedNotification(slipOrder),
+      sendAdminSlipUploadedNotification(slipOrder),
+    ]);
+    if (lineSlipRes.status === 'rejected') {
+      console.warn('[upload-slip] LINE slip alert failed:', lineSlipRes.reason);
+    } else if (!lineSlipRes.value.success) {
+      console.warn('[upload-slip] LINE slip alert failed:', lineSlipRes.value.error);
+    }
+    if (emailSlipRes.status === 'rejected') {
+      console.warn('[upload-slip] Admin slip email failed:', emailSlipRes.reason);
+    } else if (!emailSlipRes.value.ok) {
+      console.warn('[upload-slip] Admin slip email failed:', emailSlipRes.value.error);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (e: any) {

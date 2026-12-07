@@ -9,37 +9,78 @@
 import type { Order } from '@/lib/types';
 import { formatPrice } from '@/lib/utils';
 
-const FROM = process.env.RESEND_FROM || 'Dan Siam Amulets <orders@dansiam.com>';
+const DEFAULT_FROM = 'Dan Siam Amulets <orders@dansiamamulets.com>';
+const DEFAULT_ADMIN_EMAIL = 'dansiamamulets2@gmail.com';
+const SUPPORT_EMAIL = 'dansiamamulets2@gmail.com';
 const RESEND_API = 'https://api.resend.com/emails';
 
 export type EmailResult = { ok: true; id: string } | { ok: false; error: string };
 
-/** Direct tracking link — pre-fills order number + email and auto-looks up */
-function trackUrl(order: Order): string {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
-  const orderNo = order.id.slice(0, 8).toUpperCase();
-  return `${siteUrl}/track?order=${orderNo}&email=${encodeURIComponent(order.customer_email)}`;
+function getSiteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com').replace(/\/+$/, '');
 }
 
-async function send(to: string, subject: string, html: string): Promise<EmailResult> {
-  const key = process.env.RESEND_API_KEY;
+function getAdminRecipients(): string | string[] {
+  const rawAdmin = process.env.ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL;
+  const list = rawAdmin
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean);
+  if (list.length === 0) return DEFAULT_ADMIN_EMAIL;
+  return list.length === 1 ? list[0] : list;
+}
+
+/** Direct tracking link — pre-fills order number + email and auto-looks up */
+function trackUrl(order: Order): string {
+  const orderNo = order.id.slice(0, 8).toUpperCase();
+  return `${getSiteUrl()}/track?order=${orderNo}&email=${encodeURIComponent(order.customer_email)}`;
+}
+
+async function sendResendRequest(
+  key: string,
+  from: string,
+  to: string | string[],
+  subject: string,
+  html: string
+): Promise<Response> {
+  return fetch(RESEND_API, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from, to, subject, html }),
+  });
+}
+
+async function send(to: string | string[], subject: string, html: string): Promise<EmailResult> {
+  const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
     console.warn('[email] RESEND_API_KEY not set — skipping email');
     return { ok: false, error: 'Email not configured' };
   }
 
+  const primaryFrom = process.env.RESEND_FROM?.trim() || DEFAULT_FROM;
+
   try {
-    const res = await fetch(RESEND_API, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ from: FROM, to, subject, html }),
-    });
+    let res = await sendResendRequest(key, primaryFrom, to, subject, html);
     if (!res.ok) {
       const text = await res.text();
       console.error('[email] Resend error:', res.status, text);
+
+      // Retry once with the verified default domain if RESEND_FROM uses an unverified domain
+      if (res.status === 403 && primaryFrom !== DEFAULT_FROM) {
+        console.warn('[email] Retrying Resend with default verified domain:', DEFAULT_FROM);
+        res = await sendResendRequest(key, DEFAULT_FROM, to, subject, html);
+        if (res.ok) {
+          const retryData = await res.json();
+          return { ok: true, id: retryData.id };
+        }
+        const retryText = await res.text();
+        console.error('[email] Resend retry failed:', res.status, retryText);
+        return { ok: false, error: `${res.status}: ${retryText}` };
+      }
+
       return { ok: false, error: `${res.status}: ${text}` };
     }
     const data = await res.json();
@@ -66,6 +107,8 @@ export async function sendOrderConfirmation(order: Order): Promise<EmailResult> 
       </tr>`
     )
     .join('');
+
+  const addr = (order.shipping_address || {}) as Partial<Order['shipping_address']>;
 
   const html = baseEmail(
     'Order Confirmation',
@@ -101,10 +144,10 @@ export async function sendOrderConfirmation(order: Order): Promise<EmailResult> 
     <h3 style="color:#8B6914;font-family:Georgia,serif;font-size:14px;letter-spacing:3px;text-transform:uppercase;margin-top:28px;">Shipping To</h3>
     <p style="color:#6B5730;line-height:1.7;font-size:14px;">
       ${escapeHtml(order.customer_name || '')}<br>
-      ${escapeHtml(order.shipping_address.line1)}<br>
-      ${order.shipping_address.line2 ? escapeHtml(order.shipping_address.line2) + '<br>' : ''}
-      ${escapeHtml(order.shipping_address.city)}, ${escapeHtml(order.shipping_address.postal_code)}<br>
-      ${escapeHtml(order.shipping_address.country)}
+      ${escapeHtml(addr.line1 || '')}<br>
+      ${addr.line2 ? escapeHtml(addr.line2) + '<br>' : ''}
+      ${escapeHtml(addr.city || '')}, ${escapeHtml(addr.postal_code || '')}<br>
+      ${escapeHtml(addr.country || '')}
     </p>
 
     <div style="text-align:center;margin:28px 0;">
@@ -115,7 +158,7 @@ export async function sendOrderConfirmation(order: Order): Promise<EmailResult> 
 
     <p style="color:#6B5730;font-size:13px;line-height:1.7;margin-top:32px;">
       We'll send you another email with tracking info once your order ships.
-      Questions? Reply to this email or contact us at <a href="mailto:info@dansiam.com" style="color:#8B6914;">info@dansiam.com</a>.
+      Questions? Reply to this email or contact us at <a href="mailto:${SUPPORT_EMAIL}" style="color:#8B6914;">${SUPPORT_EMAIL}</a>.
     </p>
     `
   );
@@ -124,15 +167,18 @@ export async function sendOrderConfirmation(order: Order): Promise<EmailResult> 
 }
 
 export async function sendAdminOrderNotification(order: Order): Promise<EmailResult> {
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (!adminEmail) return { ok: false, error: 'ADMIN_EMAIL not set' };
-
+  const adminRecipients = getAdminRecipients();
   const orderNo = order.id.slice(0, 8).toUpperCase();
   const itemsHtml = order.items
-    .map((i) => `<tr><td style="padding:8px 0;border-bottom:1px solid #EDE0C4;color:#2A1E06;">${escapeHtml(i.name)} ×${i.qty}</td><td style="padding:8px 0;border-bottom:1px solid #EDE0C4;text-align:right;color:#8B6914;font-weight:600;">${formatPrice(i.price * i.qty)}</td></tr>`)
+    .map(
+      (i) =>
+        `<tr><td style="padding:8px 0;border-bottom:1px solid #EDE0C4;color:#2A1E06;">${escapeHtml(i.name)} ×${i.qty}</td><td style="padding:8px 0;border-bottom:1px solid #EDE0C4;text-align:right;color:#8B6914;font-weight:600;">${formatPrice(i.price * i.qty)}</td></tr>`
+    )
     .join('');
 
-  const addr = order.shipping_address;
+  const addr = (order.shipping_address || {}) as Partial<Order['shipping_address']>;
+  const adminOrderUrl = `${getSiteUrl()}/admin/orders/${order.id}`;
+
   const html = baseEmail(
     'New Order!',
     `
@@ -148,18 +194,62 @@ export async function sendAdminOrderNotification(order: Order): Promise<EmailRes
     </table>
     <p style="color:#6B5730;font-size:14px;line-height:1.7;">
       <strong>Ship to:</strong><br>
-      ${escapeHtml(addr.line1)}${addr.line2 ? ', ' + escapeHtml(addr.line2) : ''}<br>
-      ${escapeHtml(addr.city)} ${escapeHtml(addr.postal_code)}, ${escapeHtml(addr.country)}
+      ${escapeHtml(addr.line1 || '')}${addr.line2 ? ', ' + escapeHtml(addr.line2) : ''}<br>
+      ${escapeHtml(addr.city || '')} ${escapeHtml(addr.postal_code || '')}, ${escapeHtml(addr.country || '')}
     </p>
+    <div style="text-align:center;margin:24px 0;">
+      <a href="${escapeHtml(adminOrderUrl)}" style="display:inline-block;background:#C9A84C;color:#2A1E06;text-decoration:none;padding:10px 24px;font-size:13px;font-weight:600;border-radius:4px;">
+        เปิดจัดการออเดอร์ในแอดมิน
+      </a>
+    </div>
     `
   );
 
-  return send(adminEmail, `🛒 New Order #${orderNo} — ฿${(order.total / 100).toLocaleString()}`, html);
+  return send(adminRecipients, `🛒 New Order #${orderNo} — ฿${(order.total / 100).toLocaleString()}`, html);
+}
+
+/** Notify admin by email when a customer uploads an Alipay / manual payment slip. */
+export async function sendAdminSlipUploadedNotification(order: {
+  id: string;
+  customer_name?: string | null;
+  customer_email: string;
+  customer_phone?: string | null;
+  total: number;
+  payment_slip_url?: string | null;
+}): Promise<EmailResult> {
+  const adminRecipients = getAdminRecipients();
+  const orderNo = order.id.slice(0, 8).toUpperCase();
+  const adminOrderUrl = `${getSiteUrl()}/admin/orders/${order.id}`;
+
+  const html = baseEmail(
+    'Payment Slip Uploaded',
+    `
+    <p style="color:#2A1E06;font-size:18px;font-weight:600;">🧾 New Payment Slip Uploaded — #${orderNo}</p>
+    <p style="color:#6B5730;font-size:14px;line-height:1.7;">
+      <strong>${escapeHtml(order.customer_name || '-')}</strong><br>
+      ${escapeHtml(order.customer_email)}<br>
+      ${order.customer_phone ? escapeHtml(order.customer_phone) + '<br>' : ''}
+      Total: <strong style="color:#8B6914;">${formatPrice(order.total)}</strong>
+    </p>
+    ${
+      order.payment_slip_url
+        ? `<p style="margin:16px 0;"><a href="${escapeHtml(order.payment_slip_url)}" style="color:#8B6914;font-weight:600;">ดูรูปสลิปที่อัปโหลด</a></p>`
+        : ''
+    }
+    <div style="text-align:center;margin:24px 0;">
+      <a href="${escapeHtml(adminOrderUrl)}" style="display:inline-block;background:#C9A84C;color:#2A1E06;text-decoration:none;padding:10px 24px;font-size:13px;font-weight:600;border-radius:4px;">
+        ตรวจสอบและยืนยันยอดในแอดมิน
+      </a>
+    </div>
+    `
+  );
+
+  return send(adminRecipients, `🧾 Payment Slip Uploaded #${orderNo} — ฿${(order.total / 100).toLocaleString()}`, html);
 }
 
 export async function sendOrderShipped(order: Order): Promise<EmailResult> {
   const orderNo = order.id.slice(0, 8).toUpperCase();
-  const itemName = order.items.map(i => i.name).join(', ');
+  const itemName = order.items.map((i) => i.name).join(', ');
   const carrier = order.carrier || 'N/A';
   const tracking = order.tracking_number || 'N/A';
   const trackingLink = order.tracking_url || trackUrl(order);
@@ -185,7 +275,7 @@ export async function sendOrderShipped(order: Order): Promise<EmailResult> {
       Estimated delivery time is approximately 14-21 business days, depending on customs clearance in your country.
     </p>
     <p style="color:#6B5730;font-size:14px;line-height:1.7;">
-      If you have any questions, please feel free to contact us.
+      If you have any questions, please feel free to contact us at <a href="mailto:${SUPPORT_EMAIL}" style="color:#8B6914;">${SUPPORT_EMAIL}</a>.
     </p>
     <p style="color:#6B5730;font-size:14px;line-height:1.7;">
       Best regards,<br>
@@ -213,9 +303,9 @@ function baseEmail(title: string, body: string): string {
           ${body}
         </td></tr>
         <tr>
-          <td style="background:#1A1208;padding:18px;text-align:center;color:#3A2A10;font-size:11px;">
-            © 2025 Dan Siam Amulets · 🇹🇭 Made in Thailand<br>
-            <a href="mailto:info@dansiam.com" style="color:#6B5730;text-decoration:none;">info@dansiam.com</a>
+          <td style="background:#1A1208;padding:18px;text-align:center;color:#9A8155;font-size:11px;">
+            © ${new Date().getFullYear()} Dan Siam Amulets · 🇹🇭 Made in Thailand<br>
+            <a href="mailto:${SUPPORT_EMAIL}" style="color:#C9A84C;text-decoration:none;">${SUPPORT_EMAIL}</a>
           </td>
         </tr>
       </table>

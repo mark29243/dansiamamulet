@@ -27,7 +27,7 @@ async function sendDiscountEmail(to: string, code: string, expiresAt: Date, lang
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || 'Dan Siam Amulets <orders@dansiam.com>', to, subject, html }),
+    body: JSON.stringify({ from: process.env.RESEND_FROM || 'Dan Siam Amulets <orders@dansiamamulets.com>', to, subject, html }),
   });
 }
 
