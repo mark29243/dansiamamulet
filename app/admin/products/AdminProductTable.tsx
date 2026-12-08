@@ -75,7 +75,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
     if (exportName.trim()) {
       try {
         const updateField = exportPlatform === 'shopee' ? 'name_shopee' : 'name_shopee2';
-        await Promise.all(
+        const patchResponses = await Promise.all(
           Array.from(selectedIds).map(id =>
             fetch(`/api/admin/products/${id}`, {
               method: 'PATCH',
@@ -84,6 +84,9 @@ export default function AdminProductTable({ products }: { products: any[] }) {
             })
           )
         );
+        if (patchResponses.some((r) => !r.ok)) {
+          throw new Error('บันทึกชื่อร้านลงสินค้าบางรายการไม่สำเร็จ');
+        }
 
         // Send to Google Sheets
         const sheetRes = await fetch('/api/admin/export-log', {
@@ -159,8 +162,10 @@ export default function AdminProductTable({ products }: { products: any[] }) {
         row[1] = shopeeName;
         
         row[2] = p.description_th || p.description || shopeeName;
-        const basePrice = (p.sale_price || p.price || 0) / 100;
-        const finalPrice = customPrices[p.id] ? parseFloat(customPrices[p.id]) : basePrice;
+        const basePrice = (p.sale_price ?? p.price ?? 0) / 100;
+        const rawCustom = customPrices[p.id];
+        const parsedCustom = rawCustom !== undefined && rawCustom.trim() !== '' ? Number.parseFloat(rawCustom) : NaN;
+        const finalPrice = Number.isFinite(parsedCustom) && parsedCustom >= 0 ? parsedCustom : basePrice;
         row[15] = finalPrice.toString();
         row[16] = (p.stock || 0).toString();
         
@@ -319,7 +324,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
                       <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Shopee: ฿</span>
                       <input 
                         type="number" 
-                        placeholder={((p.sale_price || p.price || 0) / 100).toString()}
+                        placeholder={((p.sale_price ?? p.price ?? 0) / 100).toString()}
                         value={customPrices[p.id] || ''}
                         onChange={(e) => handlePriceChange(p.id, e.target.value)}
                         style={{ width: 60, padding: '2px 4px', fontSize: 12, border: '1px solid var(--cream-dark)', borderRadius: 2, outline: 'none' }}

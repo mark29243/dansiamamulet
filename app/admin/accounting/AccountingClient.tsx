@@ -44,8 +44,14 @@ export default function AccountingClient() {
   const [toMonth, setToMonth] = useState(now.getMonth() + 1);
   const [toYear, setToYear] = useState(now.getFullYear());
 
-  // Date Range State (จากวันที่... ถึงวันที่...) - Default: วันที่ 1 ของเดือนปัจจุบัน ถึง วันนี้
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  // Date Range State (จากวันที่... ถึงวันที่...) - Default: วันที่ 1 ของเดือนปัจจุบัน ถึง วันนี้ (Local TZ)
+  const formatLocalDate = (date: Date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const todayStr = useMemo(() => formatLocalDate(new Date()), []);
   const firstOfMonthStr = useMemo(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -84,7 +90,7 @@ export default function AccountingClient() {
   // Add / Edit Modal State
   const [showAddModal, setShowAddModal] = useState(false);
   const [addType, setAddType] = useState<'INCOME' | 'EXPENSE' | 'SALE'>('INCOME');
-  const [addDate, setAddDate] = useState(new Date().toISOString().split('T')[0]);
+  const [addDate, setAddDate] = useState(() => formatLocalDate(new Date()));
   const [addCategory, setAddCategory] = useState('');
   const [addProductName, setAddProductName] = useState('');
   const [addAmount, setAddAmount] = useState('');
@@ -139,14 +145,8 @@ export default function AccountingClient() {
   // Quick Presets
   const applyPreset = (preset: 'TODAY' | 'LAST_7_DAYS' | 'LAST_30_DAYS' | 'THIS_MONTH' | 'LAST_MONTH' | 'LAST_3_MONTHS' | 'LAST_6_MONTHS' | 'YEAR_2026' | 'YEAR_2025') => {
     const d = new Date();
-    const today = d.toISOString().split('T')[0];
-
-    const formatDate = (date: Date) => {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    };
+    const formatDate = formatLocalDate;
+    const today = formatDate(d);
 
     if (preset === 'TODAY') {
       setViewMode('dateRange');

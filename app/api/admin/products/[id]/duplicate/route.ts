@@ -38,15 +38,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       description_th: original.description_th,
       description_zh: original.description_zh,
       short: original.short,
-      short_th: original.short_th,
-      short_zh: original.short_zh,
       images: original.images,
-      seo_title: null,
-      seo_title_th: null,
-      seo_title_zh: null,
-      seo_desc: null,
-      seo_desc_th: null,
-      seo_desc_zh: null,
       published: false,
     })
     .select('id, slug')

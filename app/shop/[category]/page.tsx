@@ -1,4 +1,5 @@
 import { createPublicClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import type { Product } from '@/lib/types';
@@ -241,16 +242,19 @@ export default async function CategoryPage({ params }: { params: { category: str
   const supabase = createPublicClient();
   // Select description fields only when needed for virtue matching (saves Supabase egress & ISR memory)
   const selectCols = isVirtue
-    ? 'id, slug, name, name_th, category, price, sale_price, stock, description, description_th, images, is_featured, created_at'
-    : 'id, slug, name, name_th, category, price, sale_price, stock, images, is_featured, created_at';
-  const { data: rawProducts } = await supabase
-    .from('products')
-    .select(selectCols)
-    .eq('published', true)
-    .order('stock', { ascending: false })
-    .order('id', { ascending: true });
+    ? 'id, slug, name, name_th, name_zh, category, price, sale_price, stock, description, description_th, images, is_featured, created_at'
+    : 'id, slug, name, name_th, name_zh, category, price, sale_price, stock, images, is_featured, created_at';
+  const { data: rawProducts } = await fetchAllRows((from, to) =>
+    supabase
+      .from('products')
+      .select(selectCols)
+      .eq('published', true)
+      .order('stock', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
-  const allProducts = (rawProducts ?? []) as unknown as Product[];
+  const allProducts = rawProducts as unknown as Product[];
   const products = isVirtue
     ? filterProductsByVirtue(allProducts, slug)
     : allProducts.filter(p =>

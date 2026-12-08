@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import PrintButtons from './PrintButtons';
 
 export const dynamic = 'force-dynamic';
@@ -20,11 +21,11 @@ export default async function PrintAccountingPage({
 }) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/admin/login');
+  if (!user) redirect('/signin?next=/admin/accounting');
 
   const admin = createAdminClient();
   const { data: adminData } = await admin.from('admins').select('role').eq('user_id', user.id).single();
-  if (!adminData) redirect('/admin/login');
+  if (!adminData) redirect('/signin?next=/admin/accounting');
 
   const thaiMonths = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -81,13 +82,17 @@ export default async function PrintAccountingPage({
     reportTitle = `ประจำเดือน ${thaiMonths[month - 1]} ปี ${year}`;
   }
 
-  const { data: records, error } = await admin
-    .from('accounting_records')
-    .select('*')
-    .gte('date', startQueryDate)
-    .lte('date', endQueryDate)
-    .order('date', { ascending: true })
-    .order('created_at', { ascending: true });
+  const { data: records, error } = await fetchAllRows((from, to) =>
+    admin
+      .from('accounting_records')
+      .select('*')
+      .gte('date', startQueryDate)
+      .lte('date', endQueryDate)
+      .order('date', { ascending: true })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   if (error) {
     return <div>Error loading records: {error.message}</div>;

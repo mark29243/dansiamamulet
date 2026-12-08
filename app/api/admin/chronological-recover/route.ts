@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { checkOrigin } from '@/lib/csrf';
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
 
@@ -25,7 +26,9 @@ export async function POST(req: Request) {
     });
 
     // 1. Fetch all products to find the broken ones and the used R2 images
-    const { data: allProducts, error } = await admin.from('products').select('id, name, created_at, images').order('created_at', { ascending: true });
+    const { data: allProducts, error } = await fetchAllRows((from, to) =>
+      admin.from('products').select('id, name, created_at, images').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to)
+    );
     if (error) return NextResponse.json({ error: error.message });
 
     const brokenProducts = allProducts.filter(p => p.images && p.images.some((img: string) => img.includes('supabase.co')));
@@ -46,19 +49,19 @@ export async function POST(req: Request) {
       });
     });
 
-    const { data: shopeeProducts } = await admin.from('shopee_products').select('images');
-    if (shopeeProducts) {
-      shopeeProducts.forEach(p => {
-        if (p.images) p.images.forEach((url: string) => usedImages.add(extractR2Key(url)));
-      });
-    }
+    const { data: shopeeProducts } = await fetchAllRows((from, to) =>
+      admin.from('shopee_products').select('id, images').order('id', { ascending: true }).range(from, to)
+    );
+    shopeeProducts.forEach(p => {
+      if (p.images) p.images.forEach((url: string) => usedImages.add(extractR2Key(url)));
+    });
 
-    const { data: juneProducts } = await admin.from('june_products').select('images');
-    if (juneProducts) {
-      juneProducts.forEach(p => {
-        if (p.images) p.images.forEach((url: string) => usedImages.add(extractR2Key(url)));
-      });
-    }
+    const { data: juneProducts } = await fetchAllRows((from, to) =>
+      admin.from('june_products').select('id, images').order('id', { ascending: true }).range(from, to)
+    );
+    juneProducts.forEach(p => {
+      if (p.images) p.images.forEach((url: string) => usedImages.add(extractR2Key(url)));
+    });
 
     // 3. Fetch all R2 files
     let r2Files: { key: string, time: number }[] = [];

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createAdminClient, requireAdmin } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
     // 2. Fetch the next 2 unpublished approved blog posts ordered by ID
     const { data: drafts, error } = await admin
       .from('blog_posts')
-      .select('id, slug, title, title_th')
+      .select('id, slug, title, title_th, content, content_th, cover_image')
       .eq('published', false)
       .order('id', { ascending: true })
       .limit(2);
@@ -51,8 +52,15 @@ export async function GET(req: Request) {
     const now = new Date().toISOString();
     const publishedList = [];
 
-    // 3. Publish the 2 drafts and update publication timestamp
+    // 3. Publish valid drafts and update publication timestamp
     for (const draft of drafts) {
+      const hasValidSlug = typeof draft.slug === 'string' && draft.slug.trim().length > 0 && !draft.slug.startsWith('draft-');
+      const hasContent = Boolean((draft.content && draft.content.trim()) || (draft.content_th && draft.content_th.trim()));
+      if (!hasValidSlug || !hasContent) {
+        console.warn(`[cron/publish-blogs] Skipping invalid draft #${draft.id}`, { hasValidSlug, hasContent });
+        continue;
+      }
+
       const { error: updateError } = await admin
         .from('blog_posts')
         .update({
@@ -67,6 +75,15 @@ export async function GET(req: Request) {
       } else {
         publishedList.push({ id: draft.id, slug: draft.slug, title: draft.title_th || draft.title });
       }
+    }
+
+    if (publishedList.length > 0) {
+      try {
+        revalidatePath('/blog');
+        for (const p of publishedList) {
+          revalidatePath(`/blog/${p.slug}`);
+        }
+      } catch {}
     }
 
     return NextResponse.json({

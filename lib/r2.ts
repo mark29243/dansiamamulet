@@ -22,13 +22,18 @@ function client(): S3Client {
 }
 
 /** Upload a buffer to R2 and return its public URL. */
-export async function uploadToR2(key: string, body: Buffer | Uint8Array, contentType: string): Promise<string> {
+export async function uploadToR2(
+  key: string,
+  body: Buffer | Uint8Array,
+  contentType: string,
+  cacheControl = 'public, max-age=31536000, immutable'
+): Promise<string> {
   await client().send(new PutObjectCommand({
     Bucket: required('R2_BUCKET'),
     Key: key,
     Body: body,
     ContentType: contentType,
-    CacheControl: 'public, max-age=31536000, immutable',
+    CacheControl: cacheControl,
   }));
   return `${required('R2_PUBLIC_URL')}/${key}`;
 }

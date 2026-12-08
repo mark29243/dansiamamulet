@@ -23,13 +23,24 @@ function Stars({ n }: { n: number }) {
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
 
   const loadReviews = useCallback(() => {
+    setError('');
     fetch('/api/admin/reviews')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || `HTTP ${r.status}`);
+        }
+        return r.json();
+      })
       .then((d) => { setReviews(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(() => setLoading(false));
+      .catch((e: any) => {
+        setError(e?.message || 'ไม่สามารถโหลดรีวิวได้');
+        setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -37,18 +48,36 @@ export default function AdminReviewsPage() {
   }, [loadReviews]);
 
   async function setApproved(id: number, approved: boolean) {
-    const res = await fetch(`/api/admin/reviews/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ approved }),
-    });
-    if (res.ok) setReviews((prev) => prev.map((r) => r.id === id ? { ...r, approved } : r));
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/reviews/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approved }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setReviews((prev) => prev.map((r) => r.id === id ? { ...r, approved } : r));
+    } catch (e: any) {
+      setError(e?.message || 'อัปเดตสถานะรีวิวไม่สำเร็จ');
+    }
   }
 
   async function deleteReview(id: number) {
     if (!confirm('ลบรีวิวนี้?')) return;
-    const res = await fetch(`/api/admin/reviews/${id}`, { method: 'DELETE' });
-    if (res.ok) setReviews((prev) => prev.filter((r) => r.id !== id));
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/reviews/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setReviews((prev) => prev.filter((r) => r.id !== id));
+    } catch (e: any) {
+      setError(e?.message || 'ลบรีวิวไม่สำเร็จ');
+    }
   }
 
   const filtered = reviews.filter((r) =>
@@ -75,6 +104,12 @@ export default function AdminReviewsPage() {
           ))}
         </div>
       </div>
+
+      {error && (
+        <div style={{ marginBottom: 16, padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: 8, fontSize: 13 }}>
+          ⚠️ {error}
+        </div>
+      )}
 
       {loading ? (
         <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading…</p>

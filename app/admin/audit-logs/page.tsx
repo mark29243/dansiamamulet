@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic';
 export default async function AuditLogsPage({ searchParams }: { searchParams: { table?: string; page?: string } }) {
   const admin = createAdminClient();
   const tableFilter = searchParams.table || 'all';
-  const page = parseInt(searchParams.page || '1', 10);
+  const rawPage = Number.parseInt(searchParams.page || '1', 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const pageSize = 50;
 
   let query = admin.from('audit_logs').select('*', { count: 'exact' }).order('created_at', { ascending: false });

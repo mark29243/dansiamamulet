@@ -165,16 +165,23 @@ export async function processDraft(
   admin: SupabaseClient,
   draft: { id: number; name_th: string; description_th: string | null; category: string | null },
   usedSlugs: Set<string>,
+  options?: { preserveSlug?: string },
 ): Promise<{ id: number; slug: string; name: string; short: string }> {
   const seo = await generateSeo(draft.name_th, draft.description_th ?? '', draft.category ?? '');
 
-  let slug = toSlug(seo.slug || seo.name);
-  let attempt = 0;
-  while (usedSlugs.has(slug)) {
-    attempt++;
-    slug = `${toSlug(seo.slug || seo.name)}-${attempt}`;
+  const preserved = options?.preserveSlug?.trim();
+  let slug: string;
+  if (preserved && !preserved.startsWith('draft-')) {
+    slug = preserved;
+  } else {
+    slug = toSlug(seo.slug || seo.name);
+    let attempt = 0;
+    while (usedSlugs.has(slug)) {
+      attempt++;
+      slug = `${toSlug(seo.slug || seo.name)}-${attempt}`;
+    }
+    usedSlugs.add(slug);
   }
-  usedSlugs.add(slug);
 
   const { error } = await admin
     .from('products')

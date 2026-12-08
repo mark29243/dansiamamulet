@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { createAdminClient } from '@/lib/supabase/server';
+import { escapeIlike } from '@/lib/order-query';
 import { formatPrice } from '@/lib/utils';
 import StockEditor from './StockEditor';
 import PublishButton from './PublishButton';
@@ -13,11 +14,13 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   const admin = createAdminClient();
   const q = searchParams.q?.trim() || '';
   const filter = searchParams.filter || 'published';
-  const page = parseInt(searchParams.page || '1', 10);
+  const rawPage = Number.parseInt(searchParams.page || '1', 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const pageSize = 20;
 
   let query = admin.from('products').select('*', { count: 'exact' }).order('id', { ascending: false });
-  if (q) query = query.or(`name.ilike.%${q}%,name_th.ilike.%${q}%,category.ilike.%${q}%`);
+  const safeQ = escapeIlike(q).replace(/[(),]/g, ' ').trim();
+  if (safeQ) query = query.or(`name.ilike.%${safeQ}%,name_th.ilike.%${safeQ}%,category.ilike.%${safeQ}%`);
   
   if (filter === 'published') query = query.eq('published', true);
   else if (filter === 'unpublished') query = query.eq('published', false);
@@ -46,7 +49,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
               กรุณาเข้าไปที่ Supabase Dashboard เพื่อปลดล็อก Spend Cap หรือ Upgrade Plan:
               <div style={{ marginTop: 6 }}>
                 <a 
-                  href="https://supabase.com/dashboard/project/woieynotnkdgjsopknwz/settings/billing" 
+                  href="https://supabase.com/dashboard/project/vipqvizivfzkjdqeuyhu/settings/billing" 
                   target="_blank" 
                   rel="noreferrer" 
                   style={{ color: '#DC2626', textDecoration: 'underline', fontWeight: 'bold' }}

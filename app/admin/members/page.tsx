@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { formatPrice } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,13 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
   }
 
   // Aggregate order stats per email
-  const { data: orders } = await admin
-    .from('orders')
-    .select('customer_email, total, status');
+  const { data: orders } = await fetchAllRows<{ id: string; customer_email: string; total: number; status: string }>((from, to) =>
+    admin
+      .from('orders')
+      .select('id, customer_email, total, status')
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   const statsByEmail = new Map<string, { count: number; spent: number; paidCount: number }>();
   for (const o of orders ?? []) {

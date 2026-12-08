@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { checkOrigin } from '@/lib/csrf';
 
 export const runtime = 'nodejs';
@@ -14,7 +15,9 @@ export async function POST(req: Request) {
   try {
     const admin = ctx.admin;
 
-    const { data: products, error } = await admin.from('products').select('id, name, images');
+    const { data: products, error } = await fetchAllRows((from, to) =>
+      admin.from('products').select('id, name, images').order('id', { ascending: true }).range(from, to)
+    );
     if (error) return NextResponse.json({ error: error.message });
 
     let totalRemoved = 0;

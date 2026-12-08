@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastProvider';
-import { categoryNames } from '@/lib/i18n';
+import { CAT_SLUG } from '@/lib/i18n';
 
-const CATEGORIES = Object.keys(categoryNames);
+const CATEGORIES = Object.keys(CAT_SLUG);
 
 export default function EditProductForm({ product }: { product: any }) {
   const router = useRouter();
@@ -72,7 +72,8 @@ export default function EditProductForm({ product }: { product: any }) {
           const blob = await removeBackground(file, config);
           finalFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + "-nobg.png", { type: "image/png" });
         } catch (e: any) {
-          toast(`ตัดพื้นหลังล้มเหลว: ${e.message}`, 'error');
+          toast(`ตัดพื้นหลังล้มเหลว (${file.name}): ${e.message} — ข้ามการอัปโหลดรูปนี้`, 'error');
+          continue;
         }
       }
       const fd = new FormData();
@@ -110,6 +111,21 @@ export default function EditProductForm({ product }: { product: any }) {
   }
 
   async function handleSave(shouldGenSeo: boolean) {
+    const parsedPrice = Number(form.price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      toast('กรุณากรอกราคาให้ถูกต้อง (มากกว่า 0)', 'error');
+      return;
+    }
+    const parsedSale = form.sale_price === '' ? null : Number(form.sale_price);
+    if (parsedSale !== null && (!Number.isFinite(parsedSale) || parsedSale <= 0 || parsedSale >= parsedPrice)) {
+      toast('ราคาลดต้องมากกว่า 0 และน้อยกว่าราคาปกติ', 'error');
+      return;
+    }
+    if (form.published && images.length === 0) {
+      toast('ต้องมีรูปภาพอย่างน้อย 1 รูปก่อนเผยแพร่สินค้า', 'error');
+      return;
+    }
+
     setBusy(true);
     try {
       // Step 1: save basic fields
@@ -122,9 +138,9 @@ export default function EditProductForm({ product }: { product: any }) {
         description_zh: form.description_zh,
         short: form.short,
         category: selectedCats.join(','),
-        price: Math.round(Number(form.price) * 100),
-        sale_price: form.sale_price === '' ? null : Math.round(Number(form.sale_price) * 100),
-        stock: Number(form.stock),
+        price: Math.round(parsedPrice * 100),
+        sale_price: parsedSale === null ? null : Math.round(parsedSale * 100),
+        stock: Math.max(0, Math.round(Number(form.stock) || 0)),
         published: form.published,
         images,
       };
@@ -142,7 +158,11 @@ export default function EditProductForm({ product }: { product: any }) {
         const seoRes = await fetch('/api/admin/process-draft', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: product.id }),
+          body: JSON.stringify({
+            id: product.id,
+            preserveSlug: Boolean(product.slug && !String(product.slug).startsWith('draft-')),
+            publish: form.published,
+          }),
         });
         const seoData = await seoRes.json();
         if (!seoRes.ok) throw new Error(seoData.error || 'SEO failed');

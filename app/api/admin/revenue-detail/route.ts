@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const { data: orders } = await admin
     .from('orders')
     .select('id, customer_name, customer_email, total, items, created_at')
-    .eq('status', 'paid')
+    .in('status', ['paid', 'shipped', 'delivered'])
     .gte('created_at', from)
     .lt('created_at', to)
     .order('created_at', { ascending: false });

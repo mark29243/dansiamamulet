@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { checkOrigin } from '@/lib/csrf';
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
 
@@ -23,7 +24,9 @@ export async function POST(req: Request) {
       },
     });
 
-    const { data: products, error } = await admin.from('products').select('id, name, images');
+    const { data: products, error } = await fetchAllRows((from, to) =>
+      admin.from('products').select('id, name, images').order('id', { ascending: true }).range(from, to)
+    );
     if (error) return NextResponse.json({ error: error.message });
 
     const brokenProducts = products.filter(p => 

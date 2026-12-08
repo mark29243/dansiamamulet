@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes
@@ -41,8 +43,10 @@ Translate and expand from the Thai notes above. Return ONLY valid JSON with thes
     }],
   });
 
-  const text = (msg.content[0] as { type: string; text: string }).text.trim();
-  return JSON.parse(text);
+  const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+  const stripped = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim();
+  const objMatch = stripped.match(/\{[\s\S]*\}/);
+  return JSON.parse(objMatch ? objMatch[0] : stripped);
 }
 
 export async function GET(req: Request) {
@@ -65,20 +69,29 @@ export async function GET(req: Request) {
 
   const admin = createAdminClient();
 
-  // Fetch all unpublished draft products
-  const { data: drafts, error } = await admin
-    .from('products')
-    .select('id, name_th, description_th, category')
-    .eq('published', false)
-    .like('slug', 'draft-%')
-    .order('id', { ascending: true });
+  // Fetch all unpublished draft products (paginated)
+  const { data: drafts, error } = await fetchAllRows<{
+    id: number;
+    name_th: string;
+    description_th: string | null;
+    category: string | null;
+    images: string[] | null;
+  }>((from, to) =>
+    admin
+      .from('products')
+      .select('id, name_th, description_th, category, images')
+      .eq('published', false)
+      .like('slug', 'draft-%')
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   if (error) {
     console.error('[cron] fetch drafts error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (!drafts?.length) {
+  if (!drafts.length) {
     console.log('[cron] No drafts to process');
     return NextResponse.json({ processed: 0 });
   }
@@ -87,13 +100,17 @@ export async function GET(req: Request) {
 
   const results: { id: number; slug: string; status: string }[] = [];
 
-  // Fetch existing slugs to avoid collisions
-  const { data: existingSlugs } = await admin
-    .from('products')
-    .select('slug');
-  const usedSlugs = new Set((existingSlugs ?? []).map((p) => p.slug));
+  // Fetch all existing slugs to avoid collisions
+  const { data: existingSlugs } = await fetchAllRows<{ id: number; slug: string }>((from, to) =>
+    admin.from('products').select('id, slug').order('id', { ascending: true }).range(from, to)
+  );
+  const usedSlugs = new Set(existingSlugs.map((p) => p.slug));
 
   for (const draft of drafts) {
+    if (!Array.isArray(draft.images) || draft.images.length === 0) {
+      results.push({ id: draft.id, slug: '', status: 'skipped: no images' });
+      continue;
+    }
     try {
       const seo = await generateSeo(draft.name_th, draft.description_th ?? '', draft.category ?? '');
 
@@ -127,6 +144,13 @@ export async function GET(req: Request) {
       console.error(`[cron] ✗ Draft ${draft.id} failed:`, e.message);
       results.push({ id: draft.id, slug: '', status: `error: ${e.message}` });
     }
+  }
+
+  if (results.some((r) => r.status === 'published')) {
+    try {
+      revalidatePath('/');
+      revalidatePath('/shop');
+    } catch {}
   }
 
   return NextResponse.json({ processed: results.length, results });

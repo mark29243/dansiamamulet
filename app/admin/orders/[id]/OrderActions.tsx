@@ -7,7 +7,7 @@ import { IcoPackage } from '@/components/icons';
 import type { Order } from '@/lib/types';
 
 type Status = Order['status'];
-const STATUSES: Status[] = ['pending', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'];
+const STATUSES: Status[] = ['pending', 'pending_alipay', 'pending_review', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
 export default function OrderActions({ order }: { order: Order }) {
   const router = useRouter();

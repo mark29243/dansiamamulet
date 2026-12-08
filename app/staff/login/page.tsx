@@ -3,32 +3,64 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { isAllowedStaffEmail } from '@/lib/staff-allowlist';
+
+function getSafeStaffDest(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return '/staff/stock';
+  }
+  return raw;
+}
 
 export default function StaffLoginPage() {
   const [error, setError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [targetDestination, setTargetDestination] = useState('/staff/stock');
   const router = useRouter();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const nextParam = params.get('next');
-    if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
-      setTargetDestination(nextParam);
-    }
+    const dest = getSafeStaffDest(params.get('next'));
+    setTargetDestination(dest);
+
     const err = params.get('error');
     if (err) {
       setError(decodeURIComponent(err));
     }
 
+    let cancelled = false;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user?.email && !err) {
-        const dest = nextParam && nextParam.startsWith('/') ? nextParam : '/staff/stock';
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (cancelled || !user?.email || err) return;
+      const cleanEmail = user.email.toLowerCase().trim();
+      let authorized = isAllowedStaffEmail(cleanEmail);
+      if (!authorized && user.id) {
+        const { data: adminRow } = await supabase
+          .from('admins')
+          .select('role')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        authorized = Boolean(adminRow);
+      }
+      if (cancelled) return;
+      if (authorized) {
         router.push(dest);
+      } else {
+        setSignedInEmail(user.email);
+        setError(`บัญชี ${user.email} ไม่มีสิทธิ์เข้าถึงระบบสต็อกทีมงาน กรุณาออกจากระบบแล้วเข้าด้วยบัญชีทีมงาน`);
       }
     });
+
+    return () => { cancelled = true; };
   }, [router]);
+
+  const handleSignOut = async () => {
+    setError('');
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setSignedInEmail(null);
+  };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
@@ -41,12 +73,12 @@ export default function StaffLoginPage() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: callbackUrl
+          redirectTo: callbackUrl,
+          queryParams: signedInEmail ? { prompt: 'select_account' } : undefined,
         }
       });
       if (oauthError) throw oauthError;
-    } catch (err: any) {
-      // Fallback direct URL redirect in case client SDK is slow or fails
+    } catch {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://vipqvizivfzkjdqeuyhu.supabase.co';
       window.location.href = `${supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(callbackUrl)}`;
     }
@@ -139,8 +171,29 @@ export default function StaffLoginPage() {
             <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
           </svg>
-          {googleLoading ? 'กำลังเปิดหน้าล็อกอิน Google...' : 'เข้าสู่ระบบด้วย Google'}
+          {googleLoading ? 'กำลังเปิดหน้าล็อกอิน Google...' : signedInEmail ? 'เข้าสู่ระบบด้วยบัญชี Google อื่น' : 'เข้าสู่ระบบด้วย Google'}
         </button>
+
+        {signedInEmail && (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            style={{
+              marginTop: 10,
+              width: '100%',
+              padding: '10px 14px',
+              borderRadius: 10,
+              border: '1px solid #e5e7eb',
+              background: '#f9fafb',
+              color: '#374151',
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            ออกจากระบบ ({signedInEmail})
+          </button>
+        )}
 
         {error && (
           <div style={{ marginTop: 16, color: '#dc2626', fontSize: 13, textAlign: 'center', background: '#fef2f2', padding: '10px 12px', borderRadius: 8, border: '1px solid #fecaca' }}>

@@ -103,7 +103,8 @@ export async function POST(req: Request) {
         const name = (p.name_th || p.name || '').trim();
         if (!name) continue;
 
-        const { data: existing } = await ctx.admin.from(tableName).select('id').eq('name', name).single();
+        const { data: existing, error: findErr } = await ctx.admin.from(tableName).select('id').eq('name', name).maybeSingle();
+        if (findErr) throw findErr;
         
         const price = p.sale_price !== null && p.sale_price !== undefined ? p.sale_price : p.price;
         const finalPrice = price ? price / 100 : 0;
@@ -117,20 +118,20 @@ export async function POST(req: Request) {
           mark_location: 'WEB'
         };
         
-        if (platform === 'shopee') {
-          updateData.name_shopee = exporterName;
-        } else if (platform === 'shopee2') {
-          updateData.name_shopee = 'SHOPEE';
+        if (platform === 'shopee' || platform === 'shopee2') {
+          updateData.name_shopee = exporterName || 'SHOPEE';
         }
 
         if (existing) {
-          await ctx.admin.from(tableName).update(updateData).eq('id', existing.id);
+          const { error: updErr } = await ctx.admin.from(tableName).update(updateData).eq('id', existing.id);
+          if (updErr) throw updErr;
         } else {
-          await ctx.admin.from(tableName).insert({
+          const { error: insErr } = await ctx.admin.from(tableName).insert({
             name: name,
             name_th: name,
             ...updateData
           });
+          if (insErr) throw insErr;
         }
       }
       // === END ADDED LOGIC ===

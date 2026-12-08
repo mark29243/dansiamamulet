@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, requireAdmin } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,13 +30,23 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Fetch products missing storage location
+    // 2. Fetch products missing storage location (paginated across full table)
     const admin = createAdminClient();
-    const { data: products, error } = await admin
-      .from('products')
-      .select('name_th, name, stock, storage_location')
-      .eq('published', true) // Only published products
-      .gt('stock', 0); // Only active stock
+    const { data: products, error } = await fetchAllRows<{
+      id: number;
+      name_th: string | null;
+      name: string | null;
+      stock: number;
+      storage_location: string | null;
+    }>((from, to) =>
+      admin
+        .from('products')
+        .select('id, name_th, name, stock, storage_location')
+        .eq('published', true)
+        .gt('stock', 0)
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
 
     if (error) {
       console.error('[cron] Database error:', error);
@@ -66,9 +77,9 @@ export async function GET(req: Request) {
       message += `\nอย่าลืมเข้าไปอัปเดตในระบบหลังบ้านนะครับ!`;
     }
 
-    // 4. Send to LINE Notify
-    const lineToken = process.env.LINE_MESSAGING_TOKEN;
-    const lineUserId = process.env.LINE_USER_ID;
+    // 4. Send to LINE
+    const lineToken = (process.env.LINE_MESSAGING_TOKEN || process.env.LINE_CHANNEL_ACCESS_TOKEN)?.trim();
+    const lineUserId = (process.env.LINE_USER_ID || process.env.LINE_GROUP_ID)?.trim();
 
     if (!lineToken || !lineUserId) {
       console.warn('LINE_MESSAGING_TOKEN or LINE_USER_ID is not configured');

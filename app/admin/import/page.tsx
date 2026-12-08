@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { categoryNames } from '@/lib/i18n';
+import { CAT_SLUG } from '@/lib/i18n';
 import { IcoCamera, IcoClock, IcoCheck, IcoWarning } from '@/components/icons';
 
-const CATEGORIES = Object.keys(categoryNames);
+const CATEGORIES = Object.keys(CAT_SLUG);
 
 type Step = 'idle' | 'uploading' | 'saving' | 'done' | 'error';
 
@@ -52,6 +52,11 @@ export default function ImportPage() {
 
   async function handleSave() {
     if (!nameTh || !price) { setError('กรุณากรอกชื่อสินค้าและราคา'); return; }
+    const parsedPrice = Number.parseFloat(price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setError('กรุณากรอกราคาให้ถูกต้อง (มากกว่า 0)');
+      return;
+    }
     if (selectedCats.length === 0) { setError('กรุณาเลือกหมวดหมู่อย่างน้อย 1 อย่าง'); return; }
     setError('');
     setStep('saving');
@@ -65,7 +70,7 @@ export default function ImportPage() {
           name: nameTh,
           name_th: nameTh,
           slug: tempSlug,
-          price: parseFloat(price) * 100,
+          price: Math.round(parsedPrice * 100),
           sale_price: null,
           stock: 1,
           category: selectedCats.join(','),

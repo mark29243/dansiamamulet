@@ -60,9 +60,25 @@ export async function POST(req: Request) {
     if (body.mark_ig !== undefined) fieldsToUpdate.mark_ig = Boolean(body.mark_ig);
     if (body.mark_shopee2 !== undefined) fieldsToUpdate.mark_shopee2 = Boolean(body.mark_shopee2);
     if (body.mark_thaimart !== undefined) fieldsToUpdate.mark_thaimart = Boolean(body.mark_thaimart);
+    if (body.mark_nexgen !== undefined) fieldsToUpdate.mark_nexgen = Boolean(body.mark_nexgen);
+    if (body.mark_ennxo !== undefined) fieldsToUpdate.mark_ennxo = Boolean(body.mark_ennxo);
     if (body.name_shopee !== undefined) fieldsToUpdate.name_shopee = body.name_shopee ? String(body.name_shopee).trim() : null;
+    if (body.name_shopee2 !== undefined) fieldsToUpdate.name_shopee2 = body.name_shopee2 ? String(body.name_shopee2).trim() : null;
+    if (body.name_lazada !== undefined) fieldsToUpdate.name_lazada = body.name_lazada ? String(body.name_lazada).trim() : null;
+    if (body.name_facebook !== undefined) fieldsToUpdate.name_facebook = body.name_facebook ? String(body.name_facebook).trim() : null;
+    if (body.name_tiktok !== undefined) fieldsToUpdate.name_tiktok = body.name_tiktok ? String(body.name_tiktok).trim() : null;
+    if (body.name_instagram !== undefined) fieldsToUpdate.name_instagram = body.name_instagram ? String(body.name_instagram).trim() : null;
     if (body.name !== undefined) fieldsToUpdate.name = body.name ? String(body.name).trim() : null;
     if (body.name_th !== undefined) fieldsToUpdate.name_th = body.name_th ? String(body.name_th).trim() : null;
+    if (typeof body.description === 'string') fieldsToUpdate.description = body.description.trim() || null;
+    if (typeof body.description_th === 'string') fieldsToUpdate.description_th = body.description_th.trim() || null;
+    if (typeof body.description_zh === 'string') fieldsToUpdate.description_zh = body.description_zh.trim() || null;
+    if (Array.isArray(body.images) && body.images.every((u: unknown) => typeof u === 'string' && u.length > 0 && u.length <= 1000)) {
+      fieldsToUpdate.images = body.images.slice(0, 12);
+    }
+    if (Array.isArray(body.shopee_images) && body.shopee_images.every((u: unknown) => typeof u === 'string' && u.length > 0 && u.length <= 1000)) {
+      fieldsToUpdate.shopee_images = body.shopee_images.slice(0, 12);
+    }
 
     fieldsToUpdate.updated_at = new Date().toISOString();
 

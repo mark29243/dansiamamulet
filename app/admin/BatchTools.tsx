@@ -20,9 +20,17 @@ function BatchButton({ label, endpoint, description }: { label: string; endpoint
     setState('loading');
     try {
       const res = await fetch(endpoint, { method: 'POST' });
-      const data = await res.json();
-      setResult(data);
-      setState(data.error ? 'error' : 'done');
+      const data = await res.json().catch(() => ({}));
+      const failCount = Array.isArray(data.failed) ? data.failed.length : (data.failed ?? 0);
+      const normalized: BatchResult = {
+        processed: data.processed ?? data.total ?? 0,
+        ok: data.ok ?? data.fixed ?? 0,
+        failed: failCount,
+        message: data.error || data.message || (!res.ok ? `HTTP ${res.status}` : undefined),
+        results: Array.isArray(data.results) ? data.results : undefined,
+      };
+      setResult(normalized);
+      setState(!res.ok || data.error ? 'error' : 'done');
     } catch (e: any) {
       // network/timeout error ≠ real failure — server may still be running
       const isTimeout = e.name === 'TypeError' || e.message?.includes('fetch') || e.message?.includes('network') || e.message?.includes('Load failed') || e.message?.includes('Failed to fetch');

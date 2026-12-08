@@ -143,27 +143,40 @@ export async function POST(req: Request) {
         const tableName = targetStore === 'june' ? 'june_products' : 'shopee_products';
 
         // Find existing product by name
-        const { data: existing } = await ctx.admin
+        const { data: existing, error: findErr } = await ctx.admin
           .from(tableName)
           .select('id, images')
           .eq('name', name)
-          .single();
+          .maybeSingle();
+
+        if (findErr) throw findErr;
 
         const updateData: any = {};
-        const parsedStock = p.stock !== undefined ? parseInt(p.stock, 10) : undefined;
+        const rawStock = p.stock;
+        const parsedStock =
+          rawStock !== undefined && rawStock !== null && String(rawStock).trim() !== ''
+            ? parseInt(String(rawStock), 10)
+            : undefined;
         
         // Auto-delete logic: If stock is 0, delete from DB and skip import
         if (parsedStock === 0) {
           if (existing) {
-            await ctx.admin.from(tableName).delete().eq('id', existing.id);
+            const { error: delErr } = await ctx.admin.from(tableName).delete().eq('id', existing.id);
+            if (delErr) throw delErr;
           }
           success++;
           continue; // Skip the rest of the processing for this product
         }
 
         // If we got price or stock from Shopee, update them
-        if (p.price !== undefined) updateData.price = parseFloat(p.price);
-        if (parsedStock !== undefined) updateData.stock = parsedStock;
+        const rawPrice = p.price;
+        if (rawPrice !== undefined && rawPrice !== null && String(rawPrice).trim() !== '') {
+          const parsedPrice = parseFloat(String(rawPrice));
+          if (Number.isFinite(parsedPrice)) updateData.price = parsedPrice;
+        }
+        if (parsedStock !== undefined && Number.isFinite(parsedStock)) {
+          updateData.stock = parsedStock;
+        }
         
         if (targetStore === 'shopee1') {
           if (p.shopee_id) updateData.name_shopee = p.shopee_id;
@@ -182,16 +195,18 @@ export async function POST(req: Request) {
         if (existing) {
           // Update
           if (Object.keys(updateData).length > 0) {
-            await ctx.admin.from(tableName).update(updateData).eq('id', existing.id);
+            const { error: updErr } = await ctx.admin.from(tableName).update(updateData).eq('id', existing.id);
+            if (updErr) throw updErr;
           }
         } else {
           // Insert new
-          await ctx.admin.from(tableName).insert({
+          const { error: insErr } = await ctx.admin.from(tableName).insert({
             name: name,
             name_th: name,
             ...updateData,
             images: r2Images.length > 0 ? r2Images : [],
           });
+          if (insErr) throw insErr;
         }
         
         success++;

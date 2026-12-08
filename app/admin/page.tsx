@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { formatPrice } from '@/lib/utils';
 import { IcoClipboard, IcoPackage, IcoClock, IcoEye } from '@/components/icons';
 import BatchTools from './BatchTools';
@@ -9,33 +10,44 @@ import RevenueChart from './RevenueChart';
 
 export const dynamic = 'force-dynamic';
 
+const REVENUE_STATUSES = new Set(['paid', 'shipped', 'delivered']);
+const PENDING_STATUSES = new Set(['pending', 'pending_alipay', 'pending_review']);
+
 export default async function AdminDashboard() {
   const admin = createAdminClient();
 
-  // Fetch stats in parallel
+  // Fetch stats in parallel (paginated across full tables to bypass Supabase 1,000-row limit)
   const [productsRes, ordersRes, recentOrdersRes, usersRes, topViewedRes, allViewsRes, translationRes, wishlistRes] = await Promise.all([
-    admin.from('products').select('id, stock', { count: 'exact', head: false }),
-    admin.from('orders').select('id, total, status, created_at', { count: 'exact' }),
+    fetchAllRows<{ id: number; stock: number }>((from, to) =>
+      admin.from('products').select('id, stock').order('id', { ascending: true }).range(from, to)
+    ),
+    fetchAllRows<{ id: string; total: number; status: string; created_at: string }>((from, to) =>
+      admin.from('orders').select('id, total, status, created_at').order('id', { ascending: true }).range(from, to)
+    ),
     admin.from('orders').select('id, customer_email, customer_name, total, status, created_at, items').order('created_at', { ascending: false }).limit(5),
     admin.auth.admin.listUsers({ page: 1, perPage: 1 }),
     admin.from('products').select('id, name, name_th, slug, views, images').eq('published', true).order('views', { ascending: false }).limit(5),
-    admin.from('products').select('views').eq('published', true),
-    admin.from('products').select('id, name, name_th, description, description_zh').eq('published', true),
+    fetchAllRows<{ id: number; views: number | null }>((from, to) =>
+      admin.from('products').select('id, views').eq('published', true).order('id', { ascending: true }).range(from, to)
+    ),
+    fetchAllRows<{ id: number; name: string | null; name_th: string | null; description: string | null; description_zh: string | null }>((from, to) =>
+      admin.from('products').select('id, name, name_th, description, description_zh').eq('published', true).order('id', { ascending: true }).range(from, to)
+    ),
     admin.rpc('get_top_wishlisted', { limit_count: 8 }),
   ]);
 
-  const totalProducts = productsRes.count ?? 0;
-  const outOfStock = (productsRes.data ?? []).filter((p) => p.stock === 0).length;
-  const lowStock = (productsRes.data ?? []).filter((p) => p.stock > 0 && p.stock <= 3).length;
+  const totalProducts = productsRes.data.length;
+  const outOfStock = productsRes.data.filter((p) => p.stock === 0).length;
+  const lowStock = productsRes.data.filter((p) => p.stock > 0 && p.stock <= 3).length;
 
-  const allOrders = ordersRes.data ?? [];
-  const paidOrders = allOrders.filter((o) => o.status === 'paid');
-  const pendingOrders = allOrders.filter((o) => o.status === 'pending');
+  const allOrders = ordersRes.data;
+  const paidOrders = allOrders.filter((o) => REVENUE_STATUSES.has(o.status));
+  const pendingOrders = allOrders.filter((o) => PENDING_STATUSES.has(o.status));
   const totalRevenue = paidOrders.reduce((s, o) => s + o.total, 0);
 
-  // This month
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Start of current month in Asia/Bangkok (UTC+7)
+  const bkkNow = new Date(Date.now() + 7 * 3600 * 1000);
+  const monthStart = new Date(Date.UTC(bkkNow.getUTCFullYear(), bkkNow.getUTCMonth(), 1) - 7 * 3600 * 1000);
   const monthOrders = paidOrders.filter((o) => new Date(o.created_at) >= monthStart);
   const monthRevenue = monthOrders.reduce((s, o) => s + o.total, 0);
 
@@ -43,10 +55,10 @@ export default async function AdminDashboard() {
   const totalMembers = (usersRes.data as any)?.total ?? 0;
   const topViewed = topViewedRes.data ?? [];
   const topWishlisted = (wishlistRes.data ?? []) as { product_id: number; name: string; name_th: string; slug: string; images: string[]; net_adds: number }[];
-  const totalViews = (allViewsRes.data ?? []).reduce((s: number, p: any) => s + (p.views ?? 0), 0);
+  const totalViews = allViewsRes.data.reduce((s: number, p: any) => s + (p.views ?? 0), 0);
 
   // Translation completeness
-  const allPublished = translationRes.data ?? [];
+  const allPublished = translationRes.data;
   const missingNameEn  = allPublished.filter((p) => /[ก-๙]/.test(p.name ?? ''));
   const missingDescEn  = allPublished.filter((p) => !p.description);
   const missingDescZh  = allPublished.filter((p) => !p.description_zh);
@@ -76,12 +88,12 @@ export default async function AdminDashboard() {
       </div>
 
       {/* Revenue Chart */}
-      <ChartErrorBoundary>
+      <ChartErrorBoundary title="Revenue">
         <RevenueChart />
       </ChartErrorBoundary>
 
       {/* Views Chart */}
-      <ChartErrorBoundary>
+      <ChartErrorBoundary title="Product Views">
         <ViewsChart />
       </ChartErrorBoundary>
 
@@ -181,19 +193,19 @@ export default async function AdminDashboard() {
             label="🇬🇧 ชื่ออังกฤษ (name)"
             done={allPublished.length - missingNameEn.length}
             total={allPublished.length}
-            missing={missingNameEn.map((p) => p.name_th || p.name)}
+            missing={missingNameEn.map((p) => p.name_th || p.name || '')}
           />
           <TranslationRow
             label="🇬🇧 รายละเอียดอังกฤษ (description)"
             done={allPublished.length - missingDescEn.length}
             total={allPublished.length}
-            missing={missingDescEn.map((p) => p.name_th || p.name)}
+            missing={missingDescEn.map((p) => p.name_th || p.name || '')}
           />
           <TranslationRow
             label="🇨🇳 รายละเอียดจีน (description_zh)"
             done={allPublished.length - missingDescZh.length}
             total={allPublished.length}
-            missing={missingDescZh.map((p) => p.name_th || p.name)}
+            missing={missingDescZh.map((p) => p.name_th || p.name || '')}
           />
         </div>
       </section>
@@ -234,7 +246,7 @@ export default async function AdminDashboard() {
                       </Link>
                     </Td>
                     <Td>{o.customer_name || o.customer_email}</Td>
-                    <Td>{(o.items as any[]).length}</Td>
+                    <Td>{Array.isArray(o.items) ? o.items.length : 0}</Td>
                     <Td className="serif" style={{ color: 'var(--gold-dark)', fontWeight: 600 }}>{formatPrice(o.total)}</Td>
                     <Td><StatusBadge status={o.status} /></Td>
                     <Td style={{ color: 'var(--text-muted)', fontSize: 11 }}>
@@ -274,12 +286,14 @@ function Td({ children, className, style }: any) {
 }
 
 const STATUS_STYLES: Record<string, { bg: string; color: string }> = {
-  paid:      { bg: 'rgba(45,90,61,0.12)',   color: '#2D5A3D' },
-  pending:   { bg: 'rgba(186,117,23,0.12)', color: '#8B5E0F' },
-  shipped:   { bg: 'rgba(74,128,96,0.15)',  color: '#2D5A3D' },
-  delivered: { bg: 'rgba(45,90,61,0.18)',   color: '#2D5A3D' },
-  cancelled: { bg: 'rgba(92,26,26,0.1)',    color: '#5C1A1A' },
-  refunded:  { bg: 'rgba(168,152,104,0.15)', color: '#6B5730' },
+  paid:           { bg: 'rgba(45,90,61,0.12)',   color: '#2D5A3D' },
+  pending:        { bg: 'rgba(186,117,23,0.12)', color: '#8B5E0F' },
+  pending_alipay: { bg: 'rgba(186,117,23,0.12)', color: '#8B5E0F' },
+  pending_review: { bg: 'rgba(186,117,23,0.15)', color: '#9A3412' },
+  shipped:        { bg: 'rgba(74,128,96,0.15)',  color: '#2D5A3D' },
+  delivered:      { bg: 'rgba(45,90,61,0.18)',   color: '#2D5A3D' },
+  cancelled:      { bg: 'rgba(92,26,26,0.1)',    color: '#5C1A1A' },
+  refunded:       { bg: 'rgba(168,152,104,0.15)', color: '#6B5730' },
 };
 
 function TranslationRow({ label, done, total, missing }: { label: string; done: number; total: number; missing: string[] }) {

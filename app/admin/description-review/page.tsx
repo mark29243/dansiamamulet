@@ -33,7 +33,13 @@ export default function DescriptionReviewPage() {
 
   useEffect(() => {
     fetch('/api/admin/seo-status')
-      .then(r => r.json())
+      .then(async (r) => {
+        if (!r.ok) {
+          const errData = await r.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP ${r.status}`);
+        }
+        return r.json();
+      })
       .then(data => {
         const products = (data.products as any[])
           .filter(p => p.published && p.desc_len < 170)
@@ -41,7 +47,10 @@ export default function DescriptionReviewPage() {
         setAllProducts(products);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((e: any) => {
+        setError(e?.message || 'ไม่สามารถโหลดรายการสินค้าได้');
+        setLoading(false);
+      });
   }, []);
 
   const setStatus = (id: number, s: Status) =>
@@ -312,7 +321,13 @@ export default function DescriptionReviewPage() {
         </button>
       </div>
 
-      {!loading && allProducts.length === 0 && (
+      {error && (
+        <div style={{ ...cardStyle, background: '#FEF2F2', borderColor: '#FCA5A5', color: '#DC2626', fontSize: 13 }}>
+          ⚠️ {error}
+        </div>
+      )}
+
+      {!loading && !error && allProducts.length === 0 && (
         <div style={{ ...cardStyle, background: '#F0FDF4', borderColor: '#86EFAC', color: '#16A34A', fontWeight: 600 }}>
           ✓ ทุกสินค้ามี description ครบแล้ว
         </div>

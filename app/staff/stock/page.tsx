@@ -55,7 +55,7 @@ export default async function StaffStockPage() {
   while (hasMore) {
     const { data, error } = await admin
       .from('shopee_products')
-      .select('id, name, name_th, price, stock, mark_location, mark_fb, mark_tt, mark_ig, mark_shopee2, mark_thaimart, images, name_shopee, updated_at')
+      .select('id, name, name_th, price, stock, mark_location, mark_fb, mark_tt, mark_ig, mark_shopee2, mark_thaimart, mark_nexgen, mark_ennxo, images, shopee_images, description, description_th, name_shopee, updated_at')
       .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
 

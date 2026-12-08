@@ -13,18 +13,25 @@ const CATEGORIES = [
 export default function HomepageSettings() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingCat, setUploadingCat] = useState<string | null>(null);
 
   useEffect(() => {
     // Fetch current settings from R2
     fetch('https://pub-37c44db5189443e5945025e6f5b8855f.r2.dev/homepage-settings.json?t=' + Date.now())
-      .then(res => res.ok ? res.json() : {})
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then(data => {
-        setSettings(data);
+        setSettings(data && typeof data === 'object' ? data : {});
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err: any) => {
+        setLoadError(err?.message || 'ไม่สามารถโหลดการตั้งค่าปัจจุบันได้');
+        setLoading(false);
+      });
   }, []);
 
   const handleFileChange = async (cat: string, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,11 +58,13 @@ export default function HomepageSettings() {
       
       // 2. Save settings to R2
       setSaving(true);
-      await fetch('/api/admin/homepage-settings', {
+      const saveRes = await fetch('/api/admin/homepage-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSettings),
       });
+      const saveData = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok) throw new Error(saveData.error || 'Save settings failed');
       alert('บันทึกรูปภาพสำเร็จ');
     } catch (err: any) {
       alert(err.message || 'Error saving settings');
@@ -73,6 +82,11 @@ export default function HomepageSettings() {
         <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>จัดการรูปภาพหน้าแรก (Popular Categories)</h1>
         <p style={{ color: '#666' }}>อัปโหลดรูปภาพที่ต้องการให้แสดงในหมวดหมู่ยอดนิยมหน้าแรก</p>
       </div>
+      {loadError && (
+        <div style={{ marginBottom: 20, padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: 8, fontSize: 13 }}>
+          ⚠️ โหลดการตั้งค่าเดิมไม่สำเร็จ: {loadError}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
         {CATEGORIES.map(cat => (

@@ -37,6 +37,7 @@ export default function BlogForm({ post }: { post?: Post }) {
   const [uploading, setUploading]     = useState(false);
   const [deleting, setDeleting]       = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [regenAi, setRegenAi]         = useState(!isEdit);
 
   const [title_th, setTitleTh]     = useState(post?.title_th   || '');
   const [content_th, setContentTh] = useState(post?.content_th || '');
@@ -80,50 +81,82 @@ export default function BlogForm({ post }: { post?: Post }) {
     if (!title_th.trim()) { toast('ใส่หัวข้อก่อนนะครับ', 'error'); return; }
     setBusy(true);
     try {
-      toast('Claude กำลังแปลและสร้าง slug...', 'success');
+      let body: Record<string, any>;
 
-      const genRes = await fetch('/api/admin/generate-blog', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title_th, content_th, category }),
-      });
-      const genData = await genRes.json();
-
-      let body;
-      if (!genRes.ok) {
-        toast(`AI แปลภาษาล้มเหลว (${genData.error || 'Unknown Error'}) ระบบจะบันทึกเฉพาะภาษาไทยเท่านั้น`, 'error');
-        await new Promise(r => setTimeout(r, 1500));
+      if (isEdit && post && !regenAi) {
         body = {
           title_th,
-          title:      title_th,
-          title_zh:   title_th,
-          slug:       Date.now().toString(),
-          excerpt_th: '',
-          excerpt:    '',
-          excerpt_zh: '',
           content_th,
-          content:    content_th,
-          content_zh: content_th,
           cover_image: cover_image || null,
-          category:   category || null,
-          published:  publish,
+          category: category || null,
+          published: publish,
         };
       } else {
-        body = {
-          title_th,
-          title:      genData.title,
-          title_zh:   genData.title_zh,
-          slug:       genData.slug,
-          excerpt_th: genData.excerpt_th,
-          excerpt:    genData.excerpt,
-          excerpt_zh: genData.excerpt_zh,
-          content_th,
-          content:    genData.content,
-          content_zh: genData.content_zh,
-          cover_image: cover_image || null,
-          category:   category || null,
-          published:  publish,
-        };
+        toast('Claude กำลังแปลและสร้าง slug...', 'success');
+
+        const genRes = await fetch('/api/admin/generate-blog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title_th, content_th, category }),
+        });
+        const genData = await genRes.json();
+
+        if (!genRes.ok) {
+          toast(
+            isEdit && post
+              ? `AI แปลภาษาล้มเหลว (${genData.error || 'Unknown Error'}) บันทึกโดยคง slug และคำแปลเดิมไว้`
+              : `AI แปลภาษาล้มเหลว (${genData.error || 'Unknown Error'}) ระบบจะบันทึกเฉพาะภาษาไทยเท่านั้น`,
+            'error'
+          );
+          await new Promise(r => setTimeout(r, 1500));
+          body = isEdit && post
+            ? {
+                title_th,
+                content_th,
+                slug: post.slug,
+                title: post.title,
+                title_zh: post.title_zh,
+                excerpt: post.excerpt,
+                excerpt_th: post.excerpt_th,
+                excerpt_zh: post.excerpt_zh,
+                content: post.content,
+                content_zh: post.content_zh,
+                cover_image: cover_image || null,
+                category: category || null,
+                published: publish,
+              }
+            : {
+                title_th,
+                title:      title_th,
+                title_zh:   title_th,
+                slug:       Date.now().toString(),
+                excerpt_th: '',
+                excerpt:    '',
+                excerpt_zh: '',
+                content_th,
+                content:    content_th,
+                content_zh: content_th,
+                cover_image: cover_image || null,
+                category:   category || null,
+                published:  publish,
+              };
+        } else {
+          body = {
+            title_th,
+            title:      genData.title,
+            title_zh:   genData.title_zh,
+            slug:       isEdit && post?.slug ? post.slug : genData.slug,
+            excerpt_th: genData.excerpt_th,
+            excerpt:    genData.excerpt,
+            excerpt_zh: genData.excerpt_zh,
+            content_th: genData.content_th || content_th,
+            content:    genData.content,
+            content_zh: genData.content_zh,
+            cover_image: cover_image || null,
+            category:   category || null,
+            published:  publish,
+          };
+        }
       }
 
       const url    = isEdit ? `/api/admin/blog/${post!.id}` : '/api/admin/blog';
@@ -251,12 +284,23 @@ export default function BlogForm({ post }: { post?: Post }) {
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          {isEdit && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={regenAi}
+                onChange={(e) => setRegenAi(e.target.checked)}
+                disabled={busy}
+              />
+              แปล EN/ZH ใหม่ด้วย AI
+            </label>
+          )}
           <button onClick={() => handleSave(false)} disabled={busy} className="btn-outline" style={{ padding: '10px 20px', fontSize: 13, opacity: busy ? 0.6 : 1 }}>
-            {busy ? '⏳ กำลังแปล...' : 'บันทึกฉบับร่าง'}
+            {busy ? '⏳ กำลังบันทึก...' : 'บันทึกฉบับร่าง'}
           </button>
           <button onClick={() => handleSave(true)} disabled={busy} className="btn-primary" style={{ padding: '10px 24px', fontSize: 13, opacity: busy ? 0.6 : 1 }}>
-            {busy ? '⏳ กำลังแปล...' : '🚀 แปลและเผยแพร่'}
+            {busy ? '⏳ กำลังบันทึก...' : regenAi ? '🚀 แปลและเผยแพร่' : '🚀 บันทึกและเผยแพร่'}
           </button>
         </div>
       </div>

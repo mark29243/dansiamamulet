@@ -21,6 +21,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
   if (error || !order) notFound();
   const o = order as Order;
   const orderNo = o.id.slice(0, 8).toUpperCase();
+  const items = Array.isArray(o.items) ? o.items : [];
 
   return (
     <div className="container" style={{ padding: '32px 24px 60px', maxWidth: 1000 }}>
@@ -49,11 +50,11 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
           {/* Items */}
           <section className="card" style={{ padding: 20, marginBottom: 16 }}>
             <h2 className="serif" style={{ fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--gold-dark)', marginBottom: 16 }}>
-              Items ({o.items.length})
+              Items ({items.length})
             </h2>
             <ul style={{ listStyle: 'none' }}>
-              {o.items.map((i, k) => (
-                <li key={k} style={{ display: 'flex', gap: 14, padding: '12px 0', borderBottom: k === o.items.length - 1 ? 'none' : '1px solid var(--cream-dark)', alignItems: 'center' }}>
+              {items.map((i, k) => (
+                <li key={k} style={{ display: 'flex', gap: 14, padding: '12px 0', borderBottom: k === items.length - 1 ? 'none' : '1px solid var(--cream-dark)', alignItems: 'center' }}>
                   {i.image && (
                     <div style={{ width: 60, height: 60, background: 'var(--cream-dark)', overflow: 'hidden', borderRadius: 'var(--radius)', flexShrink: 0 }}>
                       <Image src={i.image} alt="" width={60} height={60} style={{ width: '100%', height: '100%', objectFit: 'cover' }} unoptimized />
@@ -73,6 +74,12 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
             </ul>
             <div style={{ borderTop: '2px solid var(--cream-dark)', paddingTop: 14, marginTop: 8 }}>
               <SumRow l="Subtotal" v={formatPrice(o.subtotal)} />
+              {(o.discount_amount ?? 0) > 0 && (
+                <SumRow
+                  l={`Discount${o.discount_code ? ` (${o.discount_code})` : ''}`}
+                  v={`-${formatPrice(o.discount_amount ?? 0)}`}
+                />
+              )}
               <SumRow l="Shipping" v={o.shipping_cost === 0 ? 'FREE' : formatPrice(o.shipping_cost)} />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--cream-dark)' }}>
                 <span className="serif" style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', fontWeight: 600 }}>Total</span>
@@ -88,10 +95,10 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
             </h2>
             <p style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.8 }}>
               {o.customer_name}<br />
-              {o.shipping_address.line1}<br />
-              {o.shipping_address.line2 && <>{o.shipping_address.line2}<br /></>}
-              {o.shipping_address.city}, {o.shipping_address.postal_code}<br />
-              <strong>{o.shipping_address.country}</strong>
+              {o.shipping_address?.line1}<br />
+              {o.shipping_address?.line2 && <>{o.shipping_address.line2}<br /></>}
+              {o.shipping_address?.city}{o.shipping_address?.city && o.shipping_address?.postal_code ? ', ' : ''}{o.shipping_address?.postal_code}<br />
+              <strong>{o.shipping_address?.country}</strong>
               {o.customer_phone && <><br /><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{o.customer_phone}</span></>}
             </p>
           </section>

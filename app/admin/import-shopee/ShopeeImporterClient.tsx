@@ -82,8 +82,12 @@ export default function ShopeeImporterClient() {
         }
 
         if (name) newMap[key].name = name;
-        if (priceIdx >= 0 && row[priceIdx]) newMap[key].price = row[priceIdx];
-        if (stockIdx >= 0 && row[stockIdx]) newMap[key].stock = row[stockIdx];
+        if (priceIdx >= 0 && row[priceIdx] !== undefined && row[priceIdx] !== null && String(row[priceIdx]).trim() !== '') {
+          newMap[key].price = row[priceIdx];
+        }
+        if (stockIdx >= 0 && row[stockIdx] !== undefined && row[stockIdx] !== null && String(row[stockIdx]).trim() !== '') {
+          newMap[key].stock = row[stockIdx];
+        }
         
         // Collect Images
         const imgUrls = [];
@@ -120,9 +124,13 @@ export default function ShopeeImporterClient() {
     
     setIsClearing(true);
     try {
-      const res = await fetch('/api/admin/clear-products', { method: 'POST' });
+      const res = await fetch('/api/admin/clear-products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'CONFIRM_DELETE_ALL' }),
+      });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error);
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
       alert('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว! กรุณานำเข้าไฟล์ Excel ใหม่ครับ');
     } catch (err: any) {
       alert('Error: ' + err.message);
@@ -157,12 +165,12 @@ export default function ShopeeImporterClient() {
         });
         
         const data = await res.json();
-        if (data.ok) {
+        if (res.ok && data.ok) {
           currentSuccess += data.results.success;
           currentError += data.results.error;
         } else {
           currentError += batch.length;
-          console.error(data.error);
+          console.error(data.error || `HTTP ${res.status}`);
         }
       } catch (e) {
         console.error(e);

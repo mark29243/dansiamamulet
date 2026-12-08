@@ -16,7 +16,7 @@ export default async function ShopeeStockPage() {
   while (hasMore) {
     const { data, error } = await admin
       .from('shopee_products')
-      .select('id, name, name_th, price, stock, mark_location, mark_fb, mark_tt, mark_ig, mark_shopee2, mark_thaimart, images, name_shopee, updated_at')
+      .select('id, name, name_th, price, stock, mark_location, mark_fb, mark_tt, mark_ig, mark_shopee2, mark_thaimart, mark_nexgen, mark_ennxo, images, shopee_images, description, description_th, name_shopee, updated_at')
       .order('id', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -59,7 +59,7 @@ export default async function ShopeeStockPage() {
               กรุณาเข้าไปที่ Supabase Dashboard เพื่อปลดล็อก Spend Cap หรือ Upgrade Plan:
               <div style={{ marginTop: 6 }}>
                 <a 
-                  href="https://supabase.com/dashboard/project/woieynotnkdgjsopknwz/settings/billing" 
+                  href="https://supabase.com/dashboard/project/vipqvizivfzkjdqeuyhu/settings/billing" 
                   target="_blank" 
                   rel="noreferrer" 
                   style={{ color: '#DC2626', textDecoration: 'underline', fontWeight: 'bold' }}

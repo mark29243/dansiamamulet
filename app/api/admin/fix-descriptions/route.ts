@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -81,27 +82,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Rate limit: max 3 runs per hour' }, { status: 429 });
   }
 
-  // Fetch products that need fixing:
-  // - description contains Thai chars, OR
-  // - description_zh is missing / has no Chinese chars
-  const { data: products, error } = await admin
-    .from('products')
-    .select('id, name, name_th, description, description_th, description_zh')
-    .eq('published', true)
-    .or('description.is.null,description_zh.is.null');
+  // Fetch published products (paginated) where description contains Thai or description_zh lacks Chinese
+  const { data: allPublished, error: fetchErr } = await fetchAllRows<{
+    id: number;
+    name: string;
+    name_th: string | null;
+    description: string | null;
+    description_th: string | null;
+    description_zh: string | null;
+  }>((from, to) =>
+    admin
+      .from('products')
+      .select('id, name, name_th, description, description_th, description_zh')
+      .eq('published', true)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
-  // Also fetch ones with Thai in description (Supabase can't do regex filter via JS SDK easily)
-  const { data: allPublished } = await admin
-    .from('products')
-    .select('id, name, name_th, description, description_th, description_zh')
-    .eq('published', true);
+  if (fetchErr) {
+    return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+  }
 
-  const toFix = (allPublished ?? []).filter(p =>
+  const toFix = allPublished.filter(p =>
     hasThai(p.description) || !hasChinese(p.description_zh)
   );
 
   if (toFix.length === 0) {
-    return NextResponse.json({ fixed: 0, message: 'All descriptions look good!' });
+    return NextResponse.json({ total: 0, processed: 0, ok: 0, fixed: 0, failed: 0, message: 'All descriptions look good!' });
   }
 
   console.log(`[fix-desc] Found ${toFix.length} products to fix`);
@@ -144,11 +151,20 @@ export async function POST(req: Request) {
   }
 
   const fixed = results.filter(r => r.ok).length;
-  const failed = results.filter(r => !r.ok).map(r => ({ id: r.id, name: r.name }));
+  const failedItems = results.filter(r => !r.ok).map(r => ({ id: r.id, name: r.name }));
 
   return NextResponse.json({
     total: toFix.length,
+    processed: toFix.length,
+    ok: fixed,
     fixed,
-    failed,
+    failed: failedItems.length,
+    failedItems,
+    results: results.map(r => ({
+      id: r.id,
+      name_th: r.name,
+      name_en: r.name,
+      status: r.ok ? 'ok' : 'failed',
+    })),
   });
 }

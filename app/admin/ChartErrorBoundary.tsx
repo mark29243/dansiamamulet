@@ -2,7 +2,10 @@
 
 import { Component, ReactNode } from 'react';
 
-interface Props { children: ReactNode }
+interface Props {
+  children: ReactNode;
+  title?: string;
+}
 interface State { hasError: boolean; message: string }
 
 export default class ChartErrorBoundary extends Component<Props, State> {
@@ -20,7 +23,7 @@ export default class ChartErrorBoundary extends Component<Props, State> {
       return (
         <section style={{ marginBottom: 36 }}>
           <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-            📈 Product Views — ไม่สามารถโหลดกราฟได้
+            📈 {this.props.title || 'Chart'} — ไม่สามารถโหลดกราฟได้
             <br />
             <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{this.state.message}</span>
           </div>

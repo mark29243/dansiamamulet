@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/paginate';
 
 export const runtime = 'nodejs';
 
@@ -92,15 +93,20 @@ export async function GET(req: Request) {
       ? new Date(Date.now() - 84 * 86400000)
       : new Date(Date.now() - 366 * 86400000);
 
-  const { data: rows } = await admin
-    .from('orders')
-    .select('created_at, total')
-    .eq('status', 'paid')
-    .gte('created_at', since.toISOString());
+  const { data: rows } = await fetchAllRows<Row>((from, to) =>
+    admin
+      .from('orders')
+      .select('id, created_at, total')
+      .in('status', ['paid', 'shipped', 'delivered'])
+      .gte('created_at', since.toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
-  const buckets = period === 'day' ? byDay(rows ?? [], 14)
-    : period === 'week' ? byWeek(rows ?? [], 12)
-    : byMonth(rows ?? [], 12);
+  const buckets = period === 'day' ? byDay(rows, 14)
+    : period === 'week' ? byWeek(rows, 12)
+    : byMonth(rows, 12);
 
   const total_revenue = buckets.reduce((s, b) => s + b.revenue, 0);
   const total_orders  = buckets.reduce((s, b) => s + b.count, 0);
