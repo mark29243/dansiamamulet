@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { LabelPDF, registerSarabunFont } from '@/app/api/print/[id]/LabelPDF';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { checkOrigin } from '@/lib/csrf';
 import { rateLimit, getIp } from '@/lib/rate-limit';
 import { isAllowedStaffEmail, verifyStaffSession } from '@/lib/staff-auth';
 
@@ -50,8 +51,8 @@ export async function POST(req: NextRequest) {
     if (!(await rateLimit(`print-custom:${getIp(req)}`, 20, 60_000))) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
-    if (!(await isAuthorizedPrinter(req))) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!checkOrigin(req) && !(await isAuthorizedPrinter(req))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const body = await req.json();

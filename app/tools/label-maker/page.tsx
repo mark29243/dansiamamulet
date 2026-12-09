@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 
 const DEFAULT_SENDERS = [
   {
@@ -11,9 +12,19 @@ const DEFAULT_SENDERS = [
   }
 ];
 
+function readLocalList(key: string): any[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function LabelMakerPage() {
-  const [passcode, setPasscode] = useState('');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [cloudSynced, setCloudSynced] = useState(false);
+  const [contactsLoaded, setContactsLoaded] = useState(false);
 
   const [senderId, setSenderId] = useState('dansiam');
   const [customSender, setCustomSender] = useState({ name: '', phone: '', address: '' });
@@ -26,67 +37,63 @@ export default function LabelMakerPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [savedReceivers, setSavedReceivers] = useState<any[]>([]);
 
-  const authFetch = (url: string, options: RequestInit = {}) => {
-    return fetch(url, {
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-        'x-label-passcode': passcode,
-      },
-    });
-  };
-
   useEffect(() => {
-    const migrateAndFetchData = async () => {
-      const localReceivers = JSON.parse(localStorage.getItem('dansiam_saved_receivers') || '[]');
-      const localSenders = JSON.parse(localStorage.getItem('dansiam_saved_senders') || '[]');
-      
-      if (localReceivers.length > 0 || localSenders.length > 0) {
-        const payload = [
-          ...localSenders.map((s: any) => ({ ...s, type: 'sender' })),
-          ...localReceivers.map((r: any) => ({ ...r, type: 'receiver' }))
-        ];
-        
-        try {
-          await authFetch('/api/tools/label-contacts', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
-          localStorage.removeItem('dansiam_saved_receivers');
-          localStorage.removeItem('dansiam_saved_senders');
-        } catch (e) {
-          console.error('Migration failed', e);
+    let cancelled = false;
+    const loadContacts = async () => {
+      const localReceivers = readLocalList('dansiam_saved_receivers');
+      const localSenders = readLocalList('dansiam_saved_senders');
+
+      try {
+        const res = await fetch('/api/tools/label-contacts', { credentials: 'same-origin' });
+        if (!cancelled && res.ok) {
+          setCloudSynced(true);
+          if (localReceivers.length > 0 || localSenders.length > 0) {
+            const payload = [
+              ...localSenders.map((s: any) => ({ ...s, type: 'sender' })),
+              ...localReceivers.map((r: any) => ({ ...r, type: 'receiver' }))
+            ];
+            try {
+              const migRes = await fetch('/api/tools/label-contacts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload)
+              });
+              if (migRes.ok) {
+                localStorage.removeItem('dansiam_saved_receivers');
+                localStorage.removeItem('dansiam_saved_senders');
+              }
+            } catch {}
+            const refreshed = await fetch('/api/tools/label-contacts', { credentials: 'same-origin' });
+            if (!cancelled && refreshed.ok) {
+              const data = await refreshed.json();
+              setSavedSenders(data.filter((d: any) => d.type === 'sender'));
+              setSavedReceivers(data.filter((d: any) => d.type === 'receiver'));
+              setContactsLoaded(true);
+              return;
+            }
+          }
+          const data = await res.json();
+          if (!cancelled) {
+            setSavedSenders(data.filter((d: any) => d.type === 'sender'));
+            setSavedReceivers(data.filter((d: any) => d.type === 'receiver'));
+          }
+          setContactsLoaded(true);
+          return;
         }
-      }
-      
-      const res = await authFetch('/api/tools/label-contacts');
-      if (res.ok) {
-        const data = await res.json();
-        setSavedSenders(data.filter((d: any) => d.type === 'sender'));
-        setSavedReceivers(data.filter((d: any) => d.type === 'receiver'));
+      } catch {}
+
+      if (!cancelled) {
+        setCloudSynced(false);
+        setSavedSenders(localSenders);
+        setSavedReceivers(localReceivers);
+        setContactsLoaded(true);
       }
     };
 
-    if (isAuthenticated) {
-      migrateAndFetchData();
-    }
-  }, [isAuthenticated]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await authFetch('/api/tools/label-contacts');
-      if (res.ok) {
-        setIsAuthenticated(true);
-      } else if (res.status === 429) {
-        alert('ลองผิดเกินจำนวนครั้งที่กำหนด กรุณารอสักครู่แล้วลองใหม่');
-      } else {
-        alert('รหัสผ่านไม่ถูกต้อง');
-      }
-    } catch {
-      alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
-    }
-  };
+    loadContacts();
+    return () => { cancelled = true; };
+  }, []);
 
   const handlePrint = async () => {
     if (!receiverText.trim()) {
@@ -101,9 +108,10 @@ export default function LabelMakerPage() {
         sender = { id: 'custom', ...customSender };
       }
 
-      const res = await authFetch('/api/print-custom', {
+      const res = await fetch('/api/print-custom', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({
           orderNo: orderNo.trim(),
           senderName: sender?.name,
@@ -144,15 +152,33 @@ export default function LabelMakerPage() {
     
     const newId = Date.now().toString();
     const newObj = { id: newId, type: 'receiver', name, text: receiverText };
-    
-    setSavedReceivers([...savedReceivers, newObj]);
-    await authFetch('/api/tools/label-contacts', { method: 'POST', body: JSON.stringify(newObj) });
+    const nextReceivers = [...savedReceivers, newObj];
+    setSavedReceivers(nextReceivers);
+
+    if (cloudSynced) {
+      await fetch('/api/tools/label-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(newObj),
+      });
+    } else {
+      try { localStorage.setItem('dansiam_saved_receivers', JSON.stringify(nextReceivers)); } catch {}
+    }
   };
 
   const removeSavedReceiver = async (id: string) => {
     if (!window.confirm('ต้องการลบผู้รับรายนี้ออกจากที่บันทึกไว้ใช่หรือไม่?')) return;
-    setSavedReceivers(savedReceivers.filter(r => r.id !== id));
-    await authFetch(`/api/tools/label-contacts?id=${id}`, { method: 'DELETE' });
+    const nextReceivers = savedReceivers.filter(r => r.id !== id);
+    setSavedReceivers(nextReceivers);
+    if (cloudSynced) {
+      await fetch(`/api/tools/label-contacts?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+    } else {
+      try { localStorage.setItem('dansiam_saved_receivers', JSON.stringify(nextReceivers)); } catch {}
+    }
   };
 
   const saveCustomSender = async () => {
@@ -162,52 +188,40 @@ export default function LabelMakerPage() {
     }
     const newId = 'sender_' + Date.now().toString();
     const newObj = { id: newId, type: 'sender', ...customSender };
+    const nextSenders = [...savedSenders, newObj];
     
-    setSavedSenders([...savedSenders, newObj]);
+    setSavedSenders(nextSenders);
     setSenderId(newId);
     setCustomSender({ name: '', phone: '', address: '' });
     
-    await authFetch('/api/tools/label-contacts', { method: 'POST', body: JSON.stringify(newObj) });
+    if (cloudSynced) {
+      await fetch('/api/tools/label-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(newObj),
+      });
+    } else {
+      try { localStorage.setItem('dansiam_saved_senders', JSON.stringify(nextSenders)); } catch {}
+    }
   };
 
   const removeSavedSender = async (id: string) => {
     if (!window.confirm('ต้องการลบข้อมูลผู้ส่งนี้ใช่หรือไม่?')) return;
-    setSavedSenders(savedSenders.filter(s => s.id !== id));
+    const nextSenders = savedSenders.filter(s => s.id !== id);
+    setSavedSenders(nextSenders);
     setSenderId('dansiam');
-    await authFetch(`/api/tools/label-contacts?id=${id}`, { method: 'DELETE' });
+    if (cloudSynced) {
+      await fetch(`/api/tools/label-contacts?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+    } else {
+      try { localStorage.setItem('dansiam_saved_senders', JSON.stringify(nextSenders)); } catch {}
+    }
   };
 
   const currentSavedReceiver = savedReceivers.find(r => r.text === receiverText);
-
-  if (!isAuthenticated) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-        <form onSubmit={handleLogin} className="card" style={{ maxWidth: '400px', width: '100%', padding: '40px 30px', textAlign: 'center' }}>
-          <div style={{ marginBottom: '24px' }}>
-            <svg style={{ width: '48px', height: '48px', color: 'var(--gold)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-            </svg>
-          </div>
-          <h1 className="serif" style={{ fontSize: '24px', marginBottom: '24px', color: 'var(--deep)' }}>เข้าสู่ระบบพิมพ์ใบปะหน้า</h1>
-          <div style={{ marginBottom: '24px' }}>
-            <input
-              type="password"
-              value={passcode}
-              onChange={e => setPasscode(e.target.value)}
-              className="input"
-              style={{ textAlign: 'center', fontSize: '20px', letterSpacing: '4px' }}
-              placeholder="รหัส 6 หลัก"
-              maxLength={6}
-              autoFocus
-            />
-          </div>
-          <button type="submit" className="btn-gold" style={{ width: '100%' }}>
-            ยืนยันรหัสผ่าน
-          </button>
-        </form>
-      </div>
-    );
-  }
 
   return (
     <div className="container" style={{ paddingBottom: '60px', paddingTop: '40px' }}>
@@ -227,6 +241,14 @@ export default function LabelMakerPage() {
         </div>
         
         <div style={{ padding: '40px' }}>
+          {contactsLoaded && !cloudSynced && (
+            <div style={{ marginBottom: '24px', padding: '10px 14px', background: 'rgba(201, 168, 76, 0.08)', border: '1px solid rgba(201, 168, 76, 0.25)', borderRadius: 'var(--radius)', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span>💡 พิมพ์ใบปะหน้าได้ทันที (หรือเข้าสู่ระบบทีมงานเพื่อดึงรายชื่อที่บันทึกในระบบกลาง)</span>
+              <Link href="/staff/login?next=/tools/label-maker" style={{ color: 'var(--gold-dark)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                เข้าสู่ระบบทีมงาน →
+              </Link>
+            </div>
+          )}
           
           {/* Order No Section */}
           <div style={{ marginBottom: '32px' }}>
