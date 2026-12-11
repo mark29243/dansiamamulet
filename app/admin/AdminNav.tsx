@@ -19,7 +19,6 @@ const NAV = [
   { href: '/admin/import', label: 'Import', icon: '⬆︎' },
   { href: '/admin/reviews', label: 'Reviews', icon: '★' },
   { href: '/admin/description-review', label: 'SEO Review', icon: '📝' },
-  { href: '/admin/remove-bg', label: 'BG Remover', icon: '✂️' },
   { href: '/admin/audit-logs', label: 'Audit Logs', icon: '🕵️' },
 ];
 

@@ -18,7 +18,6 @@ export default function EditProductForm({ product }: { product: any }) {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [autoRemoveBg, setAutoRemoveBg] = useState(false);
 
   const [selectedCats, setSelectedCats] = useState<string[]>(
     (product.category || '').split(',').map((c: string) => c.trim()).filter(Boolean)
@@ -55,27 +54,7 @@ export default function EditProductForm({ product }: { product: any }) {
     setUploading(true);
     const uploaded: string[] = [];
     for (const file of Array.from(files)) {
-      let finalFile = file;
-      if (autoRemoveBg) {
-        toast(`กำลังตัดพื้นหลัง ${file.name} (อาจใช้เวลาสักครู่)...`, 'success');
-        try {
-          // Use native browser import to bypass Webpack entirely and avoid Terser build errors
-          const imglyPath = '/imgly/index.mjs';
-          const imglyBackgroundRemoval = await import(/* webpackIgnore: true */ imglyPath);
-          const removeBackground = imglyBackgroundRemoval.removeBackground || imglyBackgroundRemoval.default;
-          
-          const config = {
-            publicPath: window.location.origin + '/api/imgly/', // Must be absolute URL for URL constructor
-            model: 'small' as const, // Use small model for much faster processing
-          };
-          
-          const blob = await removeBackground(file, config);
-          finalFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + "-nobg.png", { type: "image/png" });
-        } catch (e: any) {
-          toast(`ตัดพื้นหลังล้มเหลว (${file.name}): ${e.message} — ข้ามการอัปโหลดรูปนี้`, 'error');
-          continue;
-        }
-      }
+      const finalFile = file;
       const fd = new FormData();
       fd.append('file', finalFile);
       try {
@@ -261,16 +240,6 @@ export default function EditProductForm({ product }: { product: any }) {
               onChange={(e) => { handleImageFiles(e.target.files); e.target.value = ''; }}
               style={{ display: 'none' }}
             />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', color: 'var(--text)' }}>
-            <input
-              type="checkbox"
-              checked={autoRemoveBg}
-              onChange={(e) => setAutoRemoveBg(e.target.checked)}
-              disabled={uploading}
-              style={{ width: 16, height: 16, accentColor: 'var(--gold-dark)' }}
-            />
-            ✨ ตัดพื้นหลังภาพอัตโนมัติ (AI)
           </label>
         </div>
       </Field>
