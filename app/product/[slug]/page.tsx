@@ -203,6 +203,31 @@ export default async function ProductPage({ params }: { params: { slug: string }
     .neq('id', p.id)
     .limit(4);
 
+  // Send only the fields the page uses to the browser. The full row also holds
+  // internal columns (image embedding, search text, storage location, platform
+  // names) that made every product page much larger and were visible to visitors.
+  const clientProduct: Product = {
+    id: p.id,
+    legacy_id: p.legacy_id,
+    slug: p.slug,
+    name: p.name,
+    name_th: p.name_th,
+    name_zh: p.name_zh,
+    category: p.category,
+    price: p.price,
+    sale_price: p.sale_price,
+    stock: p.stock,
+    description: p.description,
+    description_th: p.description_th,
+    description_zh: p.description_zh,
+    short: p.short,
+    images: p.images,
+    is_featured: p.is_featured,
+    published: p.published,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+  };
+
   return (
     <>
       <script
@@ -214,7 +239,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
       />
       <ViewTracker productId={p.id} />
-      <ProductDetail product={p} related={(related ?? []) as unknown as Product[]} />
+      <ProductDetail product={clientProduct} related={(related ?? []) as unknown as Product[]} />
     </>
   );
 }
