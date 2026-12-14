@@ -149,6 +149,16 @@ export function getImageMimeType(url: string): string {
   return 'image/webp';
 }
 
+/**
+ * Pinterest reported "no images found" for the blog RSS feed, whose images are
+ * mostly WebP on an r2.dev host. Hand Pinterest a JPEG on our own domain instead:
+ * JPEGs pass through unchanged, everything else goes through /api/pinterest-image.
+ */
+export function toPinterestJpegUrl(imageUrl: string): string {
+  if (getImageMimeType(imageUrl) === 'image/jpeg') return imageUrl;
+  return `${SITE_URL}/api/pinterest-image?src=${encodeURIComponent(imageUrl)}`;
+}
+
 export async function fetchAllPublishedInStockProducts(): Promise<FeedProduct[]> {
   const supabase = createPublicClient();
   const pageSize = 1000;

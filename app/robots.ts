@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/facebook-feed.csv'],
+        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/pinterest-image', '/api/facebook-feed.csv'],
         disallow: ['/admin/', '/api/', '/cart', '/checkout', '/orders', '/search', '/staff/'],
       },
       {
@@ -19,7 +19,7 @@ export default function robots(): MetadataRoute.Robots {
           'meta-webindexer',
           'facebookexternalhit',
         ],
-        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/facebook-feed.csv'],
+        allow: ['/', '/api/pinterest-feed.xml', '/api/pinterest-rss.xml', '/api/pinterest-image', '/api/facebook-feed.csv'],
         disallow: ['/admin/', '/api/', '/cart', '/checkout', '/orders', '/search', '/staff/'],
       },
       {

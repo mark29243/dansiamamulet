@@ -4,9 +4,9 @@ import {
   escapeXml,
   fetchAllPublishedBlogs,
   fetchAllPublishedInStockProducts,
-  getImageMimeType,
   hasThai,
   sanitizeXmlText,
+  toPinterestJpegUrl,
 } from '@/lib/pinterest-feed';
 
 export const runtime = 'nodejs';
@@ -51,7 +51,7 @@ export async function GET(req: Request) {
           ],
           480
         );
-        const mime = getImageMimeType(b.cover_image);
+        const imageUrl = toPinterestJpegUrl(b.cover_image);
 
         return `    <item>
       <title>${escapeXml(title)}</title>
@@ -59,8 +59,8 @@ export async function GET(req: Request) {
       <guid isPermaLink="true">${escapeXml(link)}</guid>
       <pubDate>${pubDate}</pubDate>
       <description>${escapeXml(desc || title)}</description>
-      <enclosure url="${escapeXml(b.cover_image)}" type="${mime}" length="0" />
-      <media:content url="${escapeXml(b.cover_image)}" medium="image" />
+      <enclosure url="${escapeXml(imageUrl)}" type="image/jpeg" length="0" />
+      <media:content url="${escapeXml(imageUrl)}" medium="image" type="image/jpeg" />
     </item>`;
       });
     } else {
@@ -87,8 +87,7 @@ export async function GET(req: Request) {
           ],
           480
         );
-        const imageUrl = p.images[0];
-        const mime = getImageMimeType(imageUrl);
+        const imageUrl = toPinterestJpegUrl(p.images[0]);
 
         return `    <item>
       <title>${escapeXml(title)}</title>
@@ -96,8 +95,8 @@ export async function GET(req: Request) {
       <guid isPermaLink="true">${escapeXml(link)}</guid>
       <pubDate>${pubDate}</pubDate>
       <description>${escapeXml(desc)}</description>
-      <enclosure url="${escapeXml(imageUrl)}" type="${mime}" length="0" />
-      <media:content url="${escapeXml(imageUrl)}" medium="image" />
+      <enclosure url="${escapeXml(imageUrl)}" type="image/jpeg" length="0" />
+      <media:content url="${escapeXml(imageUrl)}" medium="image" type="image/jpeg" />
     </item>`;
       });
     }
