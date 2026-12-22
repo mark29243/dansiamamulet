@@ -62,7 +62,7 @@ export default function ShippingContent() {
       },
       packaging: {
         title: 'Packaging',
-        text: 'Each amulet is carefully packed in a cushioned box with a certificate of authenticity and a sacred cloth wrapping.',
+        text: 'Each amulet is carefully packed in a cushioned box.',
       },
       note: {
         title: 'Please Note',
@@ -95,7 +95,7 @@ export default function ShippingContent() {
       },
       packaging: {
         title: '包装',
-        text: '每件佛牌均采用防震盒精心包装，附真品证书和神圣布料包裹。',
+        text: '每件佛牌均采用防震盒精心包装。',
       },
       note: {
         title: '注意事项',

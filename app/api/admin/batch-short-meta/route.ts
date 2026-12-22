@@ -29,7 +29,8 @@ Rules:
 - Exactly 140-155 characters (count carefully)
 - English only — NO Thai or Chinese characters
 - Include: amulet type + monk name (romanized) + 1-2 key blessings + "authentic" + "worldwide shipping"
-- Example format: "Authentic Luang Pu Tuad B.E.2511 copper coin amulet from Wat Chang Hai — protection & luck blessing. Certified genuine, worldwide shipping."
+- Example format: "Authentic Luang Pu Tuad B.E.2511 copper coin amulet from Wat Chang Hai — protection & luck blessing. Authenticity guaranteed by our shop, worldwide shipping."
+- Never mention a certificate, direct sourcing from a temple, or any health or healing benefit
 - Return ONLY the meta description string, no JSON, no quotes`,
         },
       ],
@@ -42,7 +43,7 @@ Rules:
     console.warn(`[batch-short] attempt ${attempt} length=${text.length} for: ${nameTh.slice(0, 40)}`);
   }
   // fallback: truncate name
-  return `Authentic ${nameEn || nameTh} — Thai Buddhist amulet. Certified genuine with certificate of authenticity. Worldwide shipping.`.slice(0, 155);
+  return `Authentic ${nameEn || nameTh} — Thai Buddhist amulet. Authenticity guaranteed by our shop. Worldwide shipping.`.slice(0, 155);
 }
 
 async function requireAdmin() {

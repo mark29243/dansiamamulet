@@ -97,7 +97,7 @@ export const dict = {
       emailSent: 'รายละเอียดการสั่งซื้อถูกส่งไปที่อีเมลของคุณแล้ว',
     },
     trust: {
-      t1: 'จากวัดทั่วไทย', d1: 'คัดสรรจากเกจิดังทั่วประเทศไทย',
+      t1: 'คัดสรรทุกองค์', d1: 'พระเกจิดังทั่วประเทศไทย',
       t2: 'ส่งทั่วโลก', d2: 'จัดส่งกว่า 150 ประเทศ',
       t3: 'รับประกันความแท้', d3: 'รับประกันแท้100%',
       t4: '3 ภาษา', d4: 'ไทย · อังกฤษ · จีน',
@@ -123,11 +123,11 @@ export const dict = {
   en: {
     nav: { shop: 'Shop', about: 'About', cart: 'Cart', signin: 'Sign in', orders: 'Orders', home: 'Home', menu: 'Menu', close: 'Close', wishlist: 'Wishlist' },
     hero: {
-      pre: '✦ AUTHENTIC CERTIFIED AMULETS ✦',
+      pre: '✦ AUTHENTIC AMULETS, GUARANTEED ✦',
       title1: 'Authentic Thai Amulets',
-      title2: 'from Sacred Temples',
+      title2: 'Hand-Picked in Thailand',
       sub: 'Sacred Amulets · Authenticity Guaranteed · Worldwide Shipping',
-      desc: 'Every amulet in our collection is sourced directly from renowned Thai temples and authenticated by experts.',
+      desc: 'Every amulet in our collection is checked by experts and guaranteed authentic by our shop.',
       btn1: 'Browse Collection', btn2: 'Why Us',
     },
     shop: {
@@ -242,11 +242,11 @@ export const dict = {
   zh: {
     nav: { shop: '商品', about: '关于', cart: '购物车', signin: '登录', orders: '订单', home: '首页', menu: '菜单', close: '关闭', wishlist: '心愿单' },
     hero: {
-      pre: '✦ 正品认证佛牌 — 100%保证 ✦',
-      title1: '来自泰国名寺',
+      pre: '✦ 正品佛牌 — 本店100%保证 ✦',
+      title1: '泰国精选',
       title2: '正品佛牌圣物',
-      sub: '神圣佛牌 · 附真品证书 · 全球配送',
-      desc: '精心甄选来自泰国各大著名寺庙的正品佛牌，每件均经专家鉴定。',
+      sub: '神圣佛牌 · 本店保证正品 · 全球配送',
+      desc: '精心甄选正品泰国佛牌，每件均经专家鉴定并由本店保证正品。',
       btn1: '浏览全系列', btn2: '关于我们',
     },
     shop: {
@@ -335,9 +335,9 @@ export const dict = {
       emailSent: '订单确认邮件已发送至您的邮箱',
     },
     trust: {
-      t1: '寺庙认证', d1: '每件均经寺庙核实',
+      t1: '亲自挑选', d1: '每件均经专家鉴定',
       t2: '全球配送', d2: '配送至150余国',
-      t3: '附真品证书', d3: '每件均附认证证书',
+      t3: '正品保证', d3: '每件均由本店保证',
       t4: '三语客服', d4: '泰语·英语·中文',
     },
     blog: {
@@ -384,8 +384,8 @@ export const categoryNames: Record<string, { th: string; en: string; zh: string 
   'พระพิฆเนศ':           { th: 'พระพิฆเนศ',           en: 'Ganesha',          zh: '象头神' },
   'หลวงพ่อทวด':          { th: 'หลวงพ่อทวด',          en: 'Luang Pu Tuad',    zh: '龙普托' },
   'หลวงปู่โต พรหมรังสี': { th: 'หลวงปู่โต พรหมรังสี', en: 'Somdej Toh',       zh: '颂德多' },
-  'หลวงพ่อคูณ':          { th: 'หลวงพ่อคูณ',          en: 'Luang Pu Khun',    zh: '龙普坤' },
-  'หลวงพ่อเงิน':         { th: 'หลวงพ่อเงิน',         en: 'Luang Pu Ngern',   zh: '龙普银' },
+  'หลวงพ่อคูณ':          { th: 'หลวงพ่อคูณ',          en: 'Luang Pho Koon',    zh: '龙普坤' },
+  'หลวงพ่อเงิน':         { th: 'หลวงพ่อเงิน',         en: 'Luang Pho Ngern',   zh: '龙普银' },
   'พระเกจิอาจารย์':      { th: 'พระเกจิอาจารย์',      en: 'Monk Amulets',     zh: '高僧佛牌' },
   'พระสังกัจจายน์':     { th: 'พระสังกัจจายน์',     en: 'Phra Sangkachai',  zh: '圣迦旃延' },
   'พระขุนแผน':          { th: 'พระขุนแผน',          en: 'Phra Khun Phaen',  zh: '坤平佛牌' },
@@ -439,4 +439,13 @@ export function getCatName(cat: string | null | undefined, lang: Lang): string {
   if (!cat) return '';
   const primary = cat.split(',')[0].trim();
   return categoryNames[primary]?.[lang] ?? primary;
+}
+
+/** First category of a product that has its own /shop/<slug> page, or null. */
+export function primaryCategory(category: string | null | undefined): { name: string; slug: string } | null {
+  for (const part of (category ?? '').split(',')) {
+    const name = part.trim();
+    if (CAT_SLUG[name]) return { name, slug: CAT_SLUG[name] };
+  }
+  return null;
 }

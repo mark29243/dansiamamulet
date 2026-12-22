@@ -136,7 +136,7 @@ export default function WishlistPage() {
                   {/* Image */}
                   <div style={{ aspectRatio: '4/3', background: 'var(--cream-dark)', overflow: 'hidden', position: 'relative' }}>
                     {p.images[0] ? (
-                      <SafeImage src={p.images[0]} alt={getDisplayName(p)} fill sizes="220px" style={{ objectFit: 'contain' }} />
+                      <SafeImage thumb={480} src={p.images[0]} alt={getDisplayName(p)} fill sizes="220px" style={{ objectFit: 'contain' }} />
                     ) : (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
                         <IcoAmulet size={48} />

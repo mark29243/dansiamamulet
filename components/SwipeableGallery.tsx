@@ -159,6 +159,7 @@ export default function SwipeableGallery({
               }}
             >
               <SafeImage
+                thumb={1080}
                 src={url}
                 alt={i === 0 ? alt : `${alt} — ${i + 1}`}
                 fill

@@ -35,6 +35,21 @@ const nextConfig = {
         destination: '/product/look-om-jindamani-luang-pho-thong-yu-wat-tha-sao',
         permanent: true,
       },
+      // Sold items still linked from two articles: send readers to the matching category.
+      {
+        source: '/product/khun-paen-puttha-kwak-lp-tae-2503',
+        destination: '/shop/phra-khun-phaen',
+        permanent: false,
+      },
+      ...[
+        'rian-luang-pho-sothorn-itipiso-8-directions-be2553',
+        'rian-luang-pho-sothorn-somdet-phra-nayan-be-2540-copper',
+        'rian-phra-phuttha-sothorn-yant-ha-wat-sothorn-2536-copper',
+      ].map((slug) => ({
+        source: `/product/${slug}`,
+        destination: '/shop/rian-phra-phut',
+        permanent: false,
+      })),
     ];
   },
   images: {

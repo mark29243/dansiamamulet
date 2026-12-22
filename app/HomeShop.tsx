@@ -11,6 +11,7 @@ import { IcoSearch, IcoFilter } from '@/components/icons';
 import { createClient } from '@/lib/supabase/client';
 import { toSlimProduct } from '@/lib/shop-data';
 import type { Product } from '@/lib/types';
+import type { CategoryMeta } from '@/lib/category-meta';
 import { VIRTUES, filterProductsByVirtue, type VirtueInfo } from '@/lib/virtues';
 
 const DESKTOP_PER_PAGE = 20;
@@ -57,6 +58,9 @@ export default function HomeShop({
   initialCategoryCounts,
   initialMaxPrice,
   virtueProductIds,
+  initialPage = 1,
+  categoryInfo,
+  isMainHeading = false,
 }: {
   products: Product[];
   defaultCategory?: string;
@@ -67,6 +71,11 @@ export default function HomeShop({
   initialCategoryCounts?: Record<string, number>;
   initialMaxPrice?: number;
   virtueProductIds?: number[];
+  /** Listing page rendered by the server; `products` holds only that page. */
+  initialPage?: number;
+  categoryInfo?: CategoryMeta;
+  /** True when the shop title is the page's H1 (not on the home page, which has its own). */
+  isMainHeading?: boolean;
 }) {
   const { lang } = useLang();
   const { rates } = useCurrency();
@@ -76,7 +85,7 @@ export default function HomeShop({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'instock'>('all');
   const [sort, setSort] = useState<'default' | 'price-asc' | 'price-desc' | 'name' | 'newest'>('default');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialPage);
   const [quickView, setQuickView] = useState<Product | null>(null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -147,9 +156,8 @@ export default function HomeShop({
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
   const hasMoreThanInitial = (initialTotalCount ?? products.length) > products.length;
-  const isDefaultInitialView =
+  const isDefaultFilters =
     !search.trim() &&
-    page === 1 &&
     sort === 'default' &&
     filter === 'all' &&
     priceRange[0] === 0 &&
@@ -157,6 +165,9 @@ export default function HomeShop({
     (defaultCategory
       ? selectedCats.length === 1 && selectedCats[0] === defaultCategory
       : selectedCats.length === 0);
+  const isDefaultInitialView = isDefaultFilters && page === initialPage;
+  // The server already sent exactly this page, so there is nothing to slice or load.
+  const isServerPage = isDefaultInitialView && !fullCatalog;
 
   useEffect(() => {
     if (isDefaultInitialView || !hasMoreThanInitial || fullCatalog) return;
@@ -263,10 +274,11 @@ export default function HomeShop({
     return r;
   }, [products, fullCatalog, searchResults, search, filter, selectedCats, priceRange, sort, virtueInfo, preFilteredByVirtue, virtueIdSet, currencyRate, lang]);
 
-  useEffect(() => { setPage(1); }, [search, filter, selectedCats, priceRange, sort, virtueInfo]);
+  // Filtering starts again at page 1; clearing the filters returns to the page in the URL.
+  useEffect(() => { setPage(isDefaultFilters ? initialPage : 1); }, [isDefaultFilters, initialPage, search, filter, selectedCats, priceRange, sort, virtueInfo]);
 
   const displayTotal =
-    isDefaultInitialView && !fullCatalog
+    isServerPage
       ? (initialTotalCount ?? filtered.length)
       : !fullCatalog && catalogLoading && initialTotalCount !== undefined
         ? initialTotalCount
@@ -274,10 +286,16 @@ export default function HomeShop({
   const sidebarTotalProducts = fullCatalog?.length ?? initialTotalCount ?? products.length;
 
   const pages = Math.max(1, Math.ceil(displayTotal / PER_PAGE));
-  const maxPageForLoaded = filtered.length > 0 ? Math.max(1, Math.ceil(filtered.length / PER_PAGE)) : 1;
+  const maxPageForLoaded = isServerPage ? pages : filtered.length > 0 ? Math.max(1, Math.ceil(filtered.length / PER_PAGE)) : 1;
   const effectivePage = !fullCatalog && catalogLoading ? page : Math.min(page, Math.min(pages, maxPageForLoaded));
   const start = (effectivePage - 1) * PER_PAGE;
-  const pageItems = filtered.slice(start, start + PER_PAGE);
+  const pageItems = isServerPage ? filtered : filtered.slice(start, start + PER_PAGE);
+
+  const basePath = currentSlug ? `/shop/${currentSlug}` : '/shop';
+  const goTo = (n: number) =>
+    isDefaultFilters
+      ? { href: n === 1 ? basePath : `${basePath}/page/${n}` }
+      : { onClick: () => { setPage(n); window.scrollTo({ top: 300, behavior: 'smooth' }); } };
 
   useEffect(() => {
     if (!catalogLoading && page > maxPageForLoaded && filtered.length > 0) {
@@ -303,6 +321,7 @@ export default function HomeShop({
     );
   }
 
+  const Heading = categoryInfo || isMainHeading ? 'h1' : 'h2';
   const titleClass = lang === 'th' ? 'thai' : lang === 'zh' ? 'zh' : 'serif';
 
   return (
@@ -342,9 +361,14 @@ export default function HomeShop({
           <div className="serif" style={{ fontSize: 10, letterSpacing: 5, color: 'var(--gold)', textTransform: 'uppercase', marginBottom: 10 }}>
             ✦ COLLECTION ✦
           </div>
-          <h2 className={titleClass} style={{ fontSize: 32, fontWeight: lang === 'en' ? 300 : 600, color: 'var(--text)', fontStyle: lang === 'en' ? 'italic' : 'normal' }}>
-            {t.shop.title}
-          </h2>
+          <Heading className={titleClass} style={{ fontSize: 32, fontWeight: lang === 'en' ? 300 : 600, color: 'var(--text)', fontStyle: lang === 'en' ? 'italic' : 'normal' }}>
+            {categoryInfo ? categoryInfo[lang] : t.shop.title}
+          </Heading>
+          {categoryInfo && (
+            <p style={{ fontSize: 15, color: 'var(--text-muted)', lineHeight: 1.8, maxWidth: 720, margin: '14px auto 0' }}>
+              {lang === 'th' ? categoryInfo.desc_th : lang === 'zh' ? categoryInfo.desc_zh : categoryInfo.desc_en}
+            </p>
+          )}
           <div style={{ marginTop: 12, fontSize: 13, color: 'var(--text-muted)' }}>
             {displayTotal} {t.shop.results}
           </div>
@@ -550,7 +574,7 @@ export default function HomeShop({
               {/* Pagination */}
               {pages > 1 && (
                 <nav aria-label="Pagination" style={{ display: 'flex', justifyContent: 'center', gap: 6, paddingTop: 40, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <PageBtn disabled={effectivePage === 1} onClick={() => { setPage(effectivePage - 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Previous page">‹</PageBtn>
+                  <PageBtn disabled={effectivePage === 1} {...goTo(effectivePage - 1)} aria-label="Previous page">‹</PageBtn>
                   {Array.from({ length: pages }).map((_, i) => {
                     // Show first, last, current and neighbors
                     if (pages > 7 && i !== 0 && i !== pages - 1 && Math.abs(i + 1 - effectivePage) > 1) {
@@ -558,12 +582,12 @@ export default function HomeShop({
                       return null;
                     }
                     return (
-                      <PageBtn key={i} active={i + 1 === effectivePage} onClick={() => { setPage(i + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }}>
+                      <PageBtn key={i} active={i + 1 === effectivePage} {...goTo(i + 1)}>
                         {i + 1}
                       </PageBtn>
                     );
                   })}
-                  <PageBtn disabled={effectivePage === pages} onClick={() => { setPage(effectivePage + 1); window.scrollTo({ top: 300, behavior: 'smooth' }); }} aria-label="Next page">›</PageBtn>
+                  <PageBtn disabled={effectivePage === pages} {...goTo(effectivePage + 1)} aria-label="Next page">›</PageBtn>
                 </nav>
               )}
 
@@ -618,14 +642,14 @@ export default function HomeShop({
       {/* Quick view modal */}
       <QuickView product={quickView} onClose={() => setQuickView(null)} />
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media (max-width: 900px) {
           [data-grid="shop"] { grid-template-columns: minmax(0, 1fr) !important; }
         }
         @media (max-width: 640px) {
           [data-grid="products"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
         }
-      `}</style>
+      ` }} />
     </section>
   );
 }
@@ -802,26 +826,29 @@ function Chip({ children, onRemove }: { children: React.ReactNode; onRemove: () 
   );
 }
 
-function PageBtn({ active, onClick, disabled, children, ...rest }: any) {
+function PageBtn({ active, href, onClick, disabled, children, ...rest }: any) {
+  const style: React.CSSProperties = {
+    display: 'inline-block',
+    textAlign: 'center',
+    textDecoration: 'none',
+    background: active ? 'var(--gold)' : 'transparent',
+    border: '1px solid ' + (active ? 'var(--gold)' : 'var(--cream-dark)'),
+    color: active ? 'var(--deep)' : disabled ? 'var(--text-faint)' : 'var(--text-muted)',
+    padding: '8px 14px',
+    fontSize: 13,
+    minWidth: 36,
+    borderRadius: 'var(--radius)',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    opacity: disabled ? 0.5 : 1,
+    fontWeight: active ? 600 : 400,
+  };
+  const current = active ? 'page' : undefined;
+  // Real links let search engines (and "open in new tab") reach every page.
+  if (href && !disabled) {
+    return <Link href={href} prefetch={false} className="serif" style={style} aria-current={current} {...rest}>{children}</Link>;
+  }
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="serif"
-      style={{
-        background: active ? 'var(--gold)' : 'transparent',
-        border: '1px solid ' + (active ? 'var(--gold)' : 'var(--cream-dark)'),
-        color: active ? 'var(--deep)' : disabled ? 'var(--text-faint)' : 'var(--text-muted)',
-        padding: '8px 14px',
-        fontSize: 13,
-        minWidth: 36,
-        borderRadius: 'var(--radius)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        fontWeight: active ? 600 : 400,
-      }}
-      {...rest}
-    >
+    <button onClick={onClick} disabled={disabled} className="serif" style={style} aria-current={current} {...rest}>
       {children}
     </button>
   );

@@ -5,6 +5,7 @@ import SignInContent from './SignInContent';
 export const metadata: Metadata = {
   title: 'Sign In',
   robots: { index: false, follow: false },
+  alternates: { canonical: '/signin' },
 };
 
 export default function SignInPage() {

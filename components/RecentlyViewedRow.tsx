@@ -99,6 +99,7 @@ export default function RecentlyViewedRow({ excludeId }: { excludeId?: number })
                         <div style={{ position: 'relative', width: '100%', aspectRatio: '1', background: 'var(--cream)' }}>
                           {p.images?.[0] ? (
                             <SafeImage
+                              thumb={480}
                               src={p.images[0]}
                               alt={displayName}
                               fill

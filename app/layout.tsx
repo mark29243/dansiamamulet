@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     default: 'Dan Siam Amulets · พระเครื่องแท้ · 丹暹罗佛牌',
     template: '%s · Dan Siam Amulets',
   },
-  description: 'Authentic Thai amulets from sacred temples. Worldwide shipping with certificate of authenticity. พระเครื่องแท้จากวัดดัง จัดส่งทั่วโลก พร้อมใบรับรองความแท้.',
+  description: 'Authentic Thai Buddhist amulets, each guaranteed by our shop. Over 20 years of experience, shipping to 150+ countries. พระเครื่องแท้ ทางร้านรับประกันทุกองค์ จัดส่งทั่วโลก',
   keywords: ['Thai amulet', 'พระเครื่อง', '泰国佛牌', 'Buddhist amulet', 'amulet Thailand', 'Dan Siam', 'พระเครื่องแท้', 'sacred amulet', 'Luang Pho', 'Somdej'],
   authors: [{ name: 'Dan Siam Amulets', url: siteUrl }],
   creator: 'Dan Siam Amulets',
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     siteName: 'Dan Siam Amulets',
     title: 'Dan Siam Amulets · พระเครื่องแท้ · 丹暹罗佛牌',
-    description: 'Authentic Thai amulets from sacred temples. Worldwide shipping with certificate of authenticity.',
+    description: 'Authentic Thai Buddhist amulets, each guaranteed by our shop. Over 20 years of experience, shipping to 150+ countries.',
     locale: 'en_US',
     images: [
       {
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Dan Siam Amulets · พระเครื่องแท้',
-    description: 'Authentic Thai amulets from sacred temples. Worldwide shipping with certificate of authenticity.',
+    description: 'Authentic Thai Buddhist amulets, each guaranteed by our shop. Over 20 years of experience, shipping to 150+ countries.',
     images: ['/og-image.jpg'],
   },
   appleWebApp: {
@@ -91,7 +91,7 @@ const orgJsonLd = {
         caption: 'Dan Siam Amulets',
       },
       image: { '@id': `${siteUrl}/#logo` },
-      description: 'Authentic Thai Buddhist amulets sourced directly from sacred temples across Thailand. Verified by experts with over 20 years of experience. Worldwide shipping with certificate of authenticity.',
+      description: 'Authentic Thai Buddhist amulets, checked by experts with over 20 years of experience and guaranteed authentic by our shop. Shipping to 150+ countries.',
       foundingLocation: {
         '@type': 'Place',
         name: 'Thailand',
@@ -131,7 +131,7 @@ const orgJsonLd = {
       '@id': `${siteUrl}/#website`,
       url: siteUrl,
       name: 'Dan Siam Amulets',
-      description: 'Shop authentic Thai Buddhist amulets with worldwide shipping. พระเครื่องแท้จากวัดดัง จัดส่งทั่วโลก. 正品泰国佛牌，全球配送。',
+      description: 'Shop authentic Thai Buddhist amulets with worldwide shipping. พระเครื่องแท้ จัดส่งทั่วโลก. 正品泰国佛牌，全球配送。',
       inLanguage: ['en', 'th', 'zh'],
       publisher: { '@id': `${siteUrl}/#organization` },
       potentialAction: {
@@ -149,7 +149,7 @@ const orgJsonLd = {
       name: 'Dan Siam Amulets',
       url: siteUrl,
       image: `${siteUrl}/og-image.jpg`,
-      description: 'Authentic Thai Buddhist amulets — Phra Somdej, Luang Pu Tuad, Phra Pidta, Takrut, coin amulets and protective charms. Sourced from temples across Thailand.',
+      description: 'Authentic Thai Buddhist amulets — Phra Somdej, Luang Pu Tuad, Phra Pidta, Takrut, coin amulets and protective charms. Guaranteed authentic by our shop.',
       currenciesAccepted: 'THB',
       paymentAccepted: 'Visa, Mastercard, PromptPay, Alipay, WeChat Pay',
       areaServed: 'Worldwide',

@@ -62,7 +62,7 @@ export default function HomeHero({
           }}>
             {lang === 'th' ? 'พระแท้ · รับประกันทุกองค์ · ส่งรวดเร็ว 100%'
               : lang === 'zh' ? '正品佛牌 · 全件保证 · 快速配送'
-              : 'Authentic · Certified · Fast Worldwide Shipping'}
+              : 'Authentic · Guaranteed · Fast Worldwide Shipping'}
           </div>
 
           <h1 className={lang === 'th' ? 'thai' : lang === 'zh' ? 'zh' : 'serif'} style={{
@@ -84,7 +84,7 @@ export default function HomeHero({
               ? 'คัดสรรพระแท้จากเกจิดังทั่วประเทศไทย ทุกองค์รับประกันความแท้'
               : lang === 'zh'
               ? '精选自泰国著名高僧的正品佛牌，每件均提供真品保证'
-              : 'Authentic amulets sourced from Thailand\'s most revered monks, every piece certified genuine.'}
+              : 'Hand-picked amulets of Thailand\'s most revered monks, every piece guaranteed authentic by our shop.'}
           </p>
 
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -135,7 +135,7 @@ export default function HomeHero({
                 ? 'อัปเดตพระแท้เข้าใหม่ คัดสรรความงดงามและพุทธคุณเข้มขลัง พร้อมรับประกันแท้ 100%'
                 : lang === 'zh'
                 ? '精选最新入库全泰正品佛牌，经高僧加持，附带100%正品真品保证'
-                : 'Explore our latest curated authentic Thai amulets, freshly acquired and certified genuine.'}
+                : 'Explore our latest curated authentic Thai amulets, freshly acquired and guaranteed authentic by our shop.'}
             </p>
           </div>
 
@@ -312,6 +312,7 @@ function NewArrivalCard({ p, lang }: { p: Product; lang: string }) {
         }}>
           {p.images?.[0] ? (
             <SafeImage
+              thumb={480}
               src={p.images[0]}
               alt={displayName}
               fill

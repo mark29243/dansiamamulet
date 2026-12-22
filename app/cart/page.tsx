@@ -128,7 +128,7 @@ export default function CartPage() {
                 >
                   <Link href={productHref} style={{ width: 80, height: 80, background: 'var(--cream-dark)', overflow: 'hidden', borderRadius: 'var(--radius)', flexShrink: 0 }}>
                     {item.image && (
-                      <SafeImage src={item.image} alt={itemName} width={80} height={80} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <SafeImage thumb={160} src={item.image} alt={itemName} width={80} height={80} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     )}
                   </Link>
 

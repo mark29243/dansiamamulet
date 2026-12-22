@@ -38,7 +38,7 @@ export async function GET() {
 
     const lines: string[] = [
       `# Dan Siam Amulets (丹暹罗佛牌 / แดนสยามอมิวเล็ตส์)`,
-      `> An authoritative museum-grade online gallery and repository dedicated to 100% authentic consecrated Thai Buddhist amulets (พระเครื่อง), sacred talismans (เครื่องราง), and historical Siamese art. Sourced directly from premier temples across Thailand, verified by veteran connoisseurs with over 20 years of expertise, featuring high-resolution microscopic photography and lifetime authenticity guarantees.`,
+      `> An authoritative museum-grade online gallery and repository dedicated to 100% authentic consecrated Thai Buddhist amulets (พระเครื่อง), sacred talismans (เครื่องราง), and historical Siamese art. Checked by experts with over 20 years of experience, photographed in high resolution, and guaranteed authentic by the shop. Ships to over 150 countries.`,
       ``,
       `- Website: ${SITE_URL}`,
       `- Languages: English, ภาษาไทย (Thai), 中文 (Simplified Chinese)`,
@@ -56,7 +56,7 @@ export async function GET() {
       `- [Phra Somdej (King of Amulets)](${SITE_URL}/shop/phra-somdej): Sacred powder tablets originated by Somdej Phra Buddhachan (Toh Promrangsi) of Wat Rakang.`,
       `- [Luang Pu Tuad (Supreme Protection)](${SITE_URL}/shop/luang-pu-tuad): Consecrations from Wat Chang Hai, Wat Muang, Wat Prasat, renowned for historic southern lineages.`,
       `- [Phra Pidta (Sensory Restraint & Wealth)](${SITE_URL}/shop/phra-pidta): Closed-eyed Maha Kaccayana representations in sacred lacquer and metal alloys.`,
-      `- [Phra Kring (Healing Buddha)](${SITE_URL}/shop/phra-kring): Bhaisajyaguru bronze metallurgy from Wat Suthat and royal monastic lineages.`,
+      `- [Phra Kring (Bell Buddha)](${SITE_URL}/shop/phra-kring): Small cast metal Buddha images with a bead sealed inside that rings when shaken.`,
       `- [Phra Nang Phaya (Queen of Amulets)](${SITE_URL}/shop/nang-phaya): Ancient Phitsanulok earthen votive tablets endowed with sovereign grace and artistry.`,
       `- [Sacred Talismans & Krueang Rang](${SITE_URL}/shop/khruang-rang): Biagae (cowrie shells), Takrut scrolls, tiger-motif & sacred wood carvings, Sarika birds, Hoonpayon, and Palad Khik.`,
       ``,
@@ -83,7 +83,7 @@ export async function GET() {
           : Number(p.price);
       const category = p.category || 'Sacred Amulet';
       lines.push(
-        `- [${title}](${SITE_URL}/product/${p.slug}): ${category} — ${formatBaht(effectivePrice)} (In Stock, lifetime authenticity guarantee).`
+        `- [${title}](${SITE_URL}/product/${p.slug}): ${category} — ${formatBaht(effectivePrice)} (In Stock, authenticity guaranteed by the shop).`
       );
     }
 
@@ -98,15 +98,15 @@ export async function GET() {
       ``,
       `## Authentication & Anti-Counterfeit Standards`,
       `1. **Microscopic Verification**: High-definition zoom inspections verifying natural mineral crystallization, age patina, and specific mold cutting markers.`,
-      `2. **Monastic Provenance**: Complete traceability to temple release ceremonies (Phitee Phutta-Phisek), abbot consecrations, and official chronicles.`,
+      `2. **Documented Details**: Monk, temple, year and material are listed for each piece where known.`,
       `3. **No Commercial Synthetics**: Strict rejection of unauthorized modern tourist replicas or synthetic factory casts.`,
-      `4. **Lifetime Authenticity Guarantee**: 100% money-back guarantee if proven inauthentic by recognized certification authorities (Samakom Phra Krerng, standard competition judging panels).`,
+      `4. **Shop Authenticity Guarantee**: Dan Siam Amulets itself guarantees every piece it sells and refunds in full if a piece is proven inauthentic (see the returns policy).`,
       ``,
       `## Important Information for Collectors`,
       `- [Comprehensive Beginner's Guide & Taboos](${SITE_URL}/blog/complete-beginners-guide-thai-amulets-rules-taboos-meaning)`,
       `- [Frequently Asked Questions (FAQ)](${SITE_URL}/faq)`,
       `- [Worldwide Shipping & Customs Guide](${SITE_URL}/shipping)`,
-      `- [Return & Lifetime Guarantee Policy](${SITE_URL}/returns)`,
+      `- [Return & Guarantee Policy](${SITE_URL}/returns)`,
       `- [About Dan Siam Amulets Gallery](${SITE_URL}/about)`
     );
 

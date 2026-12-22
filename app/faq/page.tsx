@@ -24,7 +24,7 @@ const faqJsonLd = {
       name: 'Are your amulets authentic?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes — every piece comes with a certificate of authenticity and is verified by experts with over 20 years of experience. We source directly from temples and reputable Thai collectors.',
+        text: 'Yes — our shop guarantees the authenticity of every piece, and each one is checked by experts with over 20 years of experience. If a piece is proven inauthentic, we give a full refund.',
       },
     },
     {
@@ -32,7 +32,7 @@ const faqJsonLd = {
       name: 'พระเครื่องที่ขายแท้จริงหรือไม่?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'แท้ทุกองค์ครับ เรารับประกันความแท้และผ่านการตรวจสอบจากผู้เชี่ยวชาญที่มีประสบการณ์มากกว่า 20 ปี พร้อมใบรับรองทุกชิ้น',
+        text: 'แท้ทุกองค์ครับ เรารับประกันความแท้และผ่านการตรวจสอบจากผู้เชี่ยวชาญที่มีประสบการณ์มากกว่า 20 ปี',
       },
     },
     {
@@ -40,7 +40,7 @@ const faqJsonLd = {
       name: 'How can I tell if a Thai amulet is genuine?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Genuine Thai amulets can be identified by their material composition, mould details, age patina, and temple markings. At Dan Siam Amulets, every piece is verified by experts and comes with a certificate of authenticity. We recommend buying only from trusted dealers with transparent provenance.',
+        text: 'Genuine Thai amulets can be identified by their material composition, mould details, age patina, and temple markings. At Dan Siam Amulets, every piece is checked by experts and guaranteed authentic by our shop. We recommend buying only from trusted dealers who stand behind what they sell.',
       },
     },
     {
@@ -48,7 +48,7 @@ const faqJsonLd = {
       name: 'พระเครื่องปลอมดูยังไง?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'พระเครื่องปลอมมักมีพิมพ์ไม่คมชัด เนื้อหยาบ น้ำหนักผิดปกติ และไม่มีร่องรอยอายุตามธรรมชาติ ควรซื้อจากร้านที่น่าเชื่อถือและมีใบรับรองความแท้ทุกองค์',
+        text: 'พระเครื่องปลอมมักมีพิมพ์ไม่คมชัด เนื้อหยาบ น้ำหนักผิดปกติ และไม่มีร่องรอยอายุตามธรรมชาติ ควรซื้อจากร้านที่น่าเชื่อถือและรับประกันความแท้ทุกองค์',
       },
     },
     // ── Shipping ──────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ const faqJsonLd = {
       name: 'What types of Thai amulets do you sell?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Dan Siam Amulets specialises in authentic Thai Buddhist amulets including Phra Somdej, Luang Pu Tuad, Phra Pidta, coin amulets (Rian), Takrut, Kuman Thong, and protective charms (Khruang Rang). All items are sourced from reputable temples and collectors across Thailand.',
+        text: 'Dan Siam Amulets specialises in authentic Thai Buddhist amulets including Phra Somdej, Luang Pu Tuad, Phra Pidta, coin amulets (Rian), Takrut, Kuman Thong, and protective charms (Khruang Rang). Every item is guaranteed authentic by our shop.',
       },
     },
     {
@@ -132,7 +132,7 @@ const faqJsonLd = {
       name: "Can I return an amulet?",
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes, within 7 days of delivery. The amulet must be in original condition with its certificate and packaging intact. Contact us at dansiamamulets2@gmail.com to initiate a return.',
+        text: 'Yes, within 7 days of delivery. The amulet must be in original condition with its packaging intact. Contact us at dansiamamulets2@gmail.com to initiate a return.',
       },
     },
     {

@@ -97,7 +97,7 @@ const FAQ: Record<'th' | 'en' | 'zh', FAQItem[]> = {
     { q: 'ติดต่อสอบถามได้ที่ไหน?', a: contactLinks },
   ],
   en: [
-    { q: 'Are your amulets authentic?', a: 'Yes — every piece comes with a certificate of authenticity and is verified by experts with over 20 years of experience.' },
+    { q: 'Are your amulets authentic?', a: 'Yes — our shop guarantees the authenticity of every piece, and each one is checked by experts with over 20 years of experience.' },
     { q: 'How long does shipping take?', a: 'Within Thailand: 2-3 days. Asia: 5-7 days. Worldwide: 7-14 days. Full tracking included.' },
     { q: 'What payment methods do you accept?', a: 'Visa/Mastercard credit & debit cards, PromptPay (Thailand), Alipay & WeChat Pay (China) — all processed securely via Stripe.' },
     { q: 'Is shipping insured?', a: 'Yes, every shipment is insured. If damage occurs in transit, we will replace your order immediately.' },
@@ -106,7 +106,7 @@ const FAQ: Record<'th' | 'en' | 'zh', FAQItem[]> = {
     { q: 'How can I contact you?', a: contactLinks },
   ],
   zh: [
-    { q: '你们的佛牌是正品吗？', a: '是的——每件均附有真品证书，并由拥有20年以上经验的专家鉴定。' },
+    { q: '你们的佛牌是正品吗？', a: '是的——每件均由本店保证正品，并由拥有20年以上经验的专家鉴定。' },
     { q: '物流需要多长时间？', a: '泰国境内：2-3天。亚洲：5-7天。全球：7-14天。提供全程物流追踪。' },
     { q: '支持哪些付款方式？', a: 'Visa/Mastercard信用卡及借记卡、PromptPay（泰国）、支付宝及微信支付（中国）—— 全部通过Stripe安全处理。' },
     { q: '运输有保险吗？', a: '是的，每批货物都有保险。如运输过程中发生损坏，我们将立即更换您的订单。' },

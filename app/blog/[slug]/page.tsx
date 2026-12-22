@@ -1,9 +1,13 @@
 import { cache } from 'react';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createAdminClient, createPublicClient } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import Image from 'next/image';
+import type { Product } from '@/lib/types';
+import { BLOG_TITLES } from '@/lib/blog-titles';
+import { categoriesForArticle } from '@/lib/blog-links';
+import { SLUG_TO_CAT } from '@/lib/category-meta';
+import { articleTitle, metaDescription } from '@/lib/page-title';
+import { toSlimProduct } from '@/lib/shop-data';
 import BlogPostClient from './BlogPostClient';
 
 export const revalidate = 86400; // 24 hours (served from Vercel Edge CDN)
@@ -36,11 +40,11 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const title = enTitle && thTitle && enTitle.length + thTitle.length + 3 <= 110
     ? `${enTitle} · ${thTitle}`
     : (enTitle || thTitle);
-  const desc = (post.excerpt?.trim() || post.excerpt_th?.trim() || '').slice(0, 160);
+  const desc = metaDescription(post.excerpt?.trim() || post.excerpt_th?.trim() || '');
   const canonicalUrl = `${siteUrl}/blog/${params.slug}`;
 
   return {
-    title,
+    title: { absolute: articleTitle(BLOG_TITLES[params.slug] ?? (enTitle || thTitle)) },
     description: desc,
     keywords: [enTitle, thTitle, post.title_zh, post.category, 'Thai amulet', 'พระเครื่อง']
       .filter((v): v is string => Boolean(v && v.trim())),
@@ -61,6 +65,20 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
+/** In-stock items from the article's main category, shown under the article. */
+async function getRelatedProducts(categorySlug: string | undefined): Promise<Product[]> {
+  if (!categorySlug) return [];
+  const { data } = await createPublicClient()
+    .from('products')
+    .select('id, slug, name, name_th, name_zh, category, price, sale_price, stock, images, is_featured, created_at')
+    .eq('published', true)
+    .gt('stock', 0)
+    .ilike('category', `%${SLUG_TO_CAT[categorySlug]}%`)
+    .order('id', { ascending: false })
+    .limit(4);
+  return ((data ?? []) as Partial<Product>[]).map(toSlimProduct);
+}
+
 export default async function BlogPostPage({
   params,
 }: {
@@ -70,6 +88,9 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   const canonicalUrl = `${siteUrl}/blog/${params.slug}`;
+
+  const relatedCategories = categoriesForArticle(post);
+  const relatedProducts = await getRelatedProducts(relatedCategories[0]);
 
   const articleJsonLd = {
     '@context': 'https://schema.org',
@@ -124,7 +145,7 @@ export default async function BlogPostPage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
-      <BlogPostClient post={post} />
+      <BlogPostClient post={post} relatedCategories={relatedCategories} relatedProducts={relatedProducts} />
     </>
   );
 }

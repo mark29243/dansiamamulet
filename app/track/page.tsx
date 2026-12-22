@@ -5,6 +5,7 @@ import TrackContent from './TrackContent';
 export const metadata: Metadata = {
   title: 'Track Your Order · ติดตามพัสดุ · 追踪订单',
   robots: { index: false, follow: false },
+  alternates: { canonical: '/track' },
 };
 
 export default function TrackPage() {

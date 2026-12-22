@@ -2,6 +2,8 @@ import { cache } from 'react';
 import { createPublicClient } from '@/lib/supabase/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Product } from '@/lib/types';
+import { getCatName, primaryCategory } from '@/lib/i18n';
+import { metaDescription, productTitle } from '@/lib/page-title';
 import ProductDetail from './ProductDetail';
 import ViewTracker from './ViewTracker';
 
@@ -93,12 +95,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const img = p.images?.[0] ?? '';
   // short = English meta description (new products) or Thai name (legacy) — use if English
   const isEnglishShort = p.short && !/[ก-๙]/.test(p.short);
-  const desc = (isEnglishShort ? p.short : null)
-    || p.description?.slice(0, 160)
-    || p.name;
+  const desc = metaDescription((isEnglishShort ? p.short : null) || p.description || p.name);
   const canonicalUrl = `${siteUrl}/product/${p.slug || params.slug}`;
   return {
-    title: p.name,
+    title: { absolute: productTitle(p.name) },
     description: desc,
     keywords: [p.name, p.name_th ?? '', p.name_zh ?? '', 'Thai amulet', 'พระเครื่อง', '泰国佛牌', p.category].filter(Boolean),
     alternates: { canonical: canonicalUrl },
@@ -164,6 +164,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
     inLanguage: ['en', 'th', 'zh'],
   };
 
+  const category = primaryCategory(p.category);
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -180,15 +181,15 @@ export default async function ProductPage({ params }: { params: { slug: string }
         name: 'Shop',
         item: `${siteUrl}/shop`,
       },
-      {
+      ...(category ? [{
         '@type': 'ListItem',
         position: 3,
-        name: p.category || 'Amulets',
-        item: `${siteUrl}/shop?category=${encodeURIComponent(p.category || '')}`,
-      },
+        name: getCatName(category.name, 'en'),
+        item: `${siteUrl}/shop/${category.slug}`,
+      }] : []),
       {
         '@type': 'ListItem',
-        position: 4,
+        position: category ? 4 : 3,
         name: p.name,
         item: productUrl,
       },
@@ -201,7 +202,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
     .eq('category', p.category)
     .eq('published', true)
     .neq('id', p.id)
-    .limit(4);
+    .order('stock', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(8);
 
   return (
     <>

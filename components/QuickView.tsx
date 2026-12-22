@@ -180,7 +180,7 @@ export default function QuickView({ product, onClose }: { product: Product | nul
                       borderRadius: 3,
                     }}
                   >
-                    <SafeImage src={url} alt="" width={56} height={56} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <SafeImage thumb={160} src={url} alt="" width={56} height={56} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </button>
                 ))}
               </div>

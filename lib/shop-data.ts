@@ -53,3 +53,14 @@ export function computeMaxPriceBaht(products: Array<{ price: number; sale_price?
   }
   return maxSatang / 100;
 }
+
+/** Products for one listing page (1-based), slimmed for the client. */
+export function pageSlice(products: Product[], page: number): Product[] {
+  const start = (page - 1) * INITIAL_PAGE_SIZE;
+  return products.slice(start, start + INITIAL_PAGE_SIZE).map(toSlimProduct);
+}
+
+/** Page number from a URL segment, or null when it is not a plain positive integer. */
+export function parsePageParam(n: string): number | null {
+  return /^[1-9]\d{0,3}$/.test(n) ? Number(n) : null;
+}

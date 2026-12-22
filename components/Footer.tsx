@@ -91,10 +91,10 @@ export default function Footer() {
             </div>
             <p style={{ fontSize: 12, lineHeight: 1.8, color: '#A08868', marginBottom: 16 }}>
               {lang === 'th'
-                ? 'จำหน่ายพระเครื่องแท้ คัดสรรจากเกจิชั้นนำทั่วประเทศไทย พร้อมรับรองความแท้ทุกองค์ บริการ 3 ภาษา'
+                ? 'จำหน่ายพระเครื่องแท้ คัดสรรจากเกจิชั้นนำทั่วประเทศไทย ทางร้านรับประกันความแท้ทุกองค์ บริการ 3 ภาษา'
                 : lang === 'zh'
-                ? '精选自泰国各大著名寺庙的高品质正品佛牌，每件均附真品证书，提供三语客户服务。'
-                : 'Authentic Thai amulets of the finest quality, sourced from leading temples nationwide with a certificate of authenticity. Trilingual customer service.'}
+                ? '精选高品质正品泰国佛牌，每件均由本店保证正品，提供三语客户服务。'
+                : 'Authentic Thai amulets of the finest quality, each guaranteed authentic by our shop. Trilingual customer service.'}
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
               <SocialIcon label="Facebook" href="https://www.facebook.com/Jackyamulet999" bg="#1877F2">

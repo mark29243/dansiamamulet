@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SafeImage from '@/components/SafeImage';
+import ProductCard from '@/components/ProductCard';
 import { useLang } from '@/components/LangProvider';
-import { getDict, getCatName } from '@/lib/i18n';
+import { getDict, getCatName, CAT_SLUG } from '@/lib/i18n';
+import type { Product } from '@/lib/types';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
 type BlogPostProps = {
@@ -25,9 +27,11 @@ type BlogPostProps = {
     views: number;
     slug: string;
   };
+  relatedCategories: string[];
+  relatedProducts: Product[];
 };
 
-export default function BlogPostClient({ post }: BlogPostProps) {
+export default function BlogPostClient({ post, relatedCategories, relatedProducts }: BlogPostProps) {
   const { lang } = useLang();
   const t = getDict(lang);
   const [viewCount, setViewCount] = useState(post.views ?? 0);
@@ -173,6 +177,27 @@ export default function BlogPostClient({ post }: BlogPostProps) {
         </p>
       </div>
 
+      {/* Links into the shop */}
+      {relatedCategories.length > 0 && (
+        <section style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--cream-dark)' }}>
+          <h2 className="serif" style={{ fontSize: 22, fontWeight: 600, color: 'var(--text)', marginBottom: 16 }}>
+            {lang === 'th' ? 'ดูพระเครื่องที่เกี่ยวข้อง' : lang === 'zh' ? '浏览相关佛牌' : 'Browse Related Amulets'}
+          </h2>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
+            {[...relatedCategories, null].map((slug) => (
+              <Link key={slug ?? 'all'} href={slug ? `/shop/${slug}` : '/shop'} prefetch={false} className="btn-outline" style={{ fontSize: 13 }}>
+                {slug
+                  ? getCatName(Object.keys(CAT_SLUG).find((name) => CAT_SLUG[name] === slug), lang)
+                  : lang === 'th' ? 'พระเครื่องทั้งหมด' : lang === 'zh' ? '全部佛牌' : 'All Amulets'}
+              </Link>
+            ))}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }}>
+            {relatedProducts.map((p) => <ProductCard key={p.id} p={p} />)}
+          </div>
+        </section>
+      )}
+
       {/* Back */}
       <div style={{ marginTop: 48, paddingTop: 32, borderTop: '1px solid var(--cream-dark)' }}>
         <Link href="/blog" prefetch={false} className="btn-outline" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
@@ -180,7 +205,7 @@ export default function BlogPostClient({ post }: BlogPostProps) {
         </Link>
       </div>
       
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .blog-content h2 { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: var(--text); margin: 32px 0 14px; }
         .blog-content h3 { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 600; color: var(--text); margin: 24px 0 10px; }
         .blog-content p  { margin-bottom: 18px; }
@@ -189,7 +214,7 @@ export default function BlogPostClient({ post }: BlogPostProps) {
         .blog-content strong { color: var(--text); font-weight: 600; }
         .blog-content a  { color: var(--gold-dark); }
         .blog-content blockquote { border-left: 3px solid var(--gold); padding-left: 16px; color: var(--text-muted); font-style: italic; margin: 20px 0; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

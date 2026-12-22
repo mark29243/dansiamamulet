@@ -13,11 +13,11 @@ const CONTENT = {
     sections: [
       {
         title: 'ความเป็นมา',
-        body: 'พระเครื่องแดนสยามก่อตั้งขึ้นด้วยความตั้งใจที่จะเป็นสะพานเชื่อมระหว่างวัฒนธรรมพุทธไทยและผู้ศรัทธาทั่วโลก เราคัดสรรพระเครื่องแท้ทุกองค์ด้วยตัวเองจากวัดดังทั่วประเทศไทย ',
+        body: 'พระเครื่องแดนสยามก่อตั้งขึ้นด้วยความตั้งใจที่จะเป็นสะพานเชื่อมระหว่างวัฒนธรรมพุทธไทยและผู้ศรัทธาทั่วโลก เราคัดสรรพระเครื่องแท้ทุกองค์ด้วยตัวเอง',
       },
       {
         title: 'การรับรองความแท้',
-        body: 'พระเครื่องของเราผ่านการตรวจสอบจากผู้เชี่ยวชาญที่มีประสบการณ์มากกว่า 20 ปี ทุกองค์มาพร้อมรายละเอียดวัด ปี และที่มาอย่างชัดเจน',
+        body: 'พระเครื่องของเราผ่านการตรวจสอบจากผู้เชี่ยวชาญที่มีประสบการณ์มากกว่า 20 ปี ทางร้านรับประกันความแท้ทุกองค์ที่ซื้อจากเรา หากพิสูจน์ได้ว่าไม่แท้ ยินดีคืนเงินเต็มจำนวน',
       },
       {
         title: 'การจัดส่งทั่วโลก',
@@ -31,11 +31,11 @@ const CONTENT = {
     sections: [
       {
         title: 'Heritage',
-        body: 'Dan Siam Amulets was founded to connect the rich tradition of Thai Buddhist amulets with devotees around the world. Every amulet in our collection is personally sourced from renowned temples across Thailand, working directly with master monks and their lineages.',
+        body: 'Dan Siam Amulets was founded to connect the rich tradition of Thai Buddhist amulets with devotees around the world. Every amulet in our collection is hand-picked by our own team in Thailand.',
       },
       {
         title: 'Authentication',
-        body: 'Every piece is verified by experts with over 20 years of experience. All amulets ship with a certificate of authenticity detailing the originating temple, year of creation, and provenance.',
+        body: 'Every piece is verified by experts with over 20 years of experience. Our shop guarantees the authenticity of everything you buy from us, with a full refund if a piece is proven inauthentic.',
       },
       {
         title: 'Worldwide Shipping',
@@ -49,11 +49,11 @@ const CONTENT = {
     sections: [
       {
         title: '传承',
-        body: '丹暹罗成立的初衷是将泰国佛教佛牌的丰富传统与世界各地的信众联系起来。我们收藏的每件佛牌都是亲自从泰国各地的著名寺庙采购，与高僧大师及其传承直接合作。',
+        body: '丹暹罗成立的初衷是将泰国佛教佛牌的丰富传统与世界各地的信众联系起来。我们收藏的每件佛牌均由我们在泰国的团队亲自挑选。',
       },
       {
         title: '正品认证',
-        body: '每件佛牌均由拥有20年以上经验的专家鉴定。所有佛牌均附有真品证书，详细说明来源寺庙、制作年份和出处。',
+        body: '每件佛牌均由拥有20年以上经验的专家鉴定。凡在本店购买的佛牌，均由本店保证正品；如证明为非正品，全额退款。',
       },
       {
         title: '全球配送',

@@ -12,7 +12,7 @@ const CONTENT = {
     subtitle: 'รับประกันความแท้ 100% · คืนเงินเต็มจำนวน',
     guarantee: {
       title: '✦ รับประกันความแท้ 100%',
-      text: 'พระเครื่องแดนสยามทุกองค์ได้รับการคัดสรรและรับรองความแท้จากผู้เชี่ยวชาญ ทุกชิ้นพร้อมใบรับรองความแท้ หากพิสูจน์ได้ว่าสินค้าไม่แท้ ยินดีคืนเงินเต็มจำนวน',
+      text: 'พระเครื่องแดนสยามทุกองค์ได้รับการคัดสรรและตรวจสอบโดยผู้เชี่ยวชาญ ทางร้านรับประกันความแท้ทุกองค์ หากพิสูจน์ได้ว่าสินค้าไม่แท้ ยินดีคืนเงินเต็มจำนวน',
     },
     returns: {
       title: '↩ เงื่อนไขการคืนสินค้า',
@@ -28,7 +28,7 @@ const CONTENT = {
       title: 'ขั้นตอนการคืนสินค้า',
       steps: [
         'ติดต่อเราทาง LINE หรืออีเมล พร้อมแจ้งเลขออเดอร์และเหตุผล',
-        'ส่งรูปถ่ายสินค้าและใบรับรองมาให้ทีมงานตรวจสอบ',
+        'ส่งรูปถ่ายสินค้ามาให้ทีมงานตรวจสอบ',
         'รอการยืนยันจากทีมงานภายใน 2 วันทำการ',
         'ส่งสินค้าคืนทางไปรษณีย์พร้อมเลขพัสดุ',
         'รับเงินคืนภายใน 5-7 วันทำการ',
@@ -40,7 +40,7 @@ const CONTENT = {
     subtitle: '100% Authenticity Guarantee · Full Refund',
     guarantee: {
       title: '✦ 100% Authenticity Guarantee',
-      text: 'Every amulet at Dan Siam is hand-selected and certified authentic by our experts. Each piece comes with a certificate of authenticity. If proven to be inauthentic, we offer a full refund — no questions asked.',
+      text: 'Every amulet at Dan Siam is hand-selected and checked by our experts. Our shop guarantees the authenticity of every piece. If proven to be inauthentic, we offer a full refund — no questions asked.',
     },
     returns: {
       title: '↩ Return Policy',
@@ -56,7 +56,7 @@ const CONTENT = {
       title: 'Return Process',
       steps: [
         'Contact us via LINE or email with your order number and reason',
-        'Send photos of the item and certificate for our team to review',
+        'Send photos of the item for our team to review',
         'Await confirmation from our team within 2 business days',
         'Ship the item back with a tracking number',
         'Receive your refund within 5-7 business days',
@@ -68,7 +68,7 @@ const CONTENT = {
     subtitle: '100%正品保证 · 全额退款',
     guarantee: {
       title: '✦ 100%正品保证',
-      text: '丹暹罗的每件佛牌均由专家精心挑选并认证为正品。每件附有真品证书。如证明为非正品，我们提供全额退款，无需质疑。',
+      text: '丹暹罗的每件佛牌均由专家精心挑选并鉴定。每件均由本店保证正品。如证明为非正品，我们提供全额退款，无需质疑。',
     },
     returns: {
       title: '↩ 退货政策',
@@ -84,7 +84,7 @@ const CONTENT = {
       title: '退货流程',
       steps: [
         '通过LINE或邮件联系我们，提供订单号和原因',
-        '发送商品和证书照片供我们团队审核',
+        '发送商品照片供我们团队审核',
         '等待我们团队2个工作日内确认',
         '附追踪号寄回商品',
         '5-7个工作日内收到退款',

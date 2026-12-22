@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';
 import { useToast } from '@/components/ToastProvider';
-import { getDict, getCatName } from '@/lib/i18n';
+import { getDict, getCatName, primaryCategory } from '@/lib/i18n';
 import { useFormatPrice } from '@/components/CurrencyProvider';
 import LocalPrice from '@/components/LocalPrice';
 import type { Product } from '@/lib/types';
@@ -26,6 +26,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
   const { toast } = useToast();
   const { add: addToHistory } = useRecentlyViewed();
   const t = getDict(lang);
+  const category = primaryCategory(p.category);
   const [activeImg, setActiveImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -138,7 +139,11 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
             <span className="breadcrumb-sep">/</span>
             <Link href="/shop" prefetch={false}>{t.nav.shop}</Link>
             <span className="breadcrumb-sep">/</span>
-            <span style={{ color: 'var(--text)' }}>{getCatName(p.category, lang)}</span>
+            {category ? (
+              <Link href={`/shop/${category.slug}`} prefetch={false}>{getCatName(category.name, lang)}</Link>
+            ) : (
+              <span style={{ color: 'var(--text)' }}>{getCatName(p.category, lang)}</span>
+            )}
             <span className="breadcrumb-sep">/</span>
             <span style={{ color: 'var(--text-muted)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {displayName}
@@ -181,7 +186,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
                         overflow: 'hidden', borderRadius: 'var(--radius)', transition: 'border-color 0.2s',
                       }}
                     >
-                      <SafeImage src={url} alt={`${p.name} — รูปที่ ${i + 1}`} width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <SafeImage thumb={160} src={url} alt={`${p.name} — รูปที่ ${i + 1}`} width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </button>
                   ))}
                 </div>
@@ -294,7 +299,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
                 {t.product.relatedProducts}
               </h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20 }}>
-                {related.slice(0, 4).map((r) => {
+                {related.slice(0, 8).map((r) => {
                   const rName =
                     lang === 'th' ? (r.name_th || r.name) :
                     /* en & zh */   r.name;
@@ -302,7 +307,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
                     <Link key={r.id} href={`/product/${r.slug}`} prefetch={false} className="card" style={{ overflow: 'hidden', padding: 0, textDecoration: 'none', color: 'inherit', transition: 'all 0.2s' }}>
                       <div style={{ aspectRatio: '4/3', overflow: 'hidden', background: 'var(--cream-dark)' }}>
                         {r.images[0] && (
-                          <SafeImage src={r.images[0]} alt={rName} width={220} height={220} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <SafeImage thumb={480} src={r.images[0]} alt={rName} width={220} height={220} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         )}
                       </div>
                       <div style={{ padding: 14 }}>
