@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import SafeImage from '@/components/SafeImage';
 import SwipeableGallery from '@/components/SwipeableGallery';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';
 import { useToast } from '@/components/ToastProvider';
@@ -156,7 +156,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
               <div style={{ marginBottom: 12 }}>
                 <SwipeableGallery
                   images={p.images}
-                  alt={p.name}
+                  alt={displayName}
                   activeIndex={activeImg}
                   onChangeIndex={setActiveImg}
                   onImageClick={() => p.images[activeImg] && setZoomOpen(true)}
@@ -186,7 +186,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
                         overflow: 'hidden', borderRadius: 'var(--radius)', transition: 'border-color 0.2s',
                       }}
                     >
-                      <SafeImage thumb={160} src={url} alt={`${p.name} — รูปที่ ${i + 1}`} width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <SafeImage thumb={160} src={url} alt={`${displayName} — ${i + 1}`} width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </button>
                   ))}
                 </div>
@@ -386,7 +386,7 @@ export default function ProductDetail({ product: p, related = [] }: { product: P
           >
             <SafeImage
               src={p.images[activeImg]}
-              alt={p.name}
+              alt={displayName}
               width={1000}
               height={1000}
               style={{

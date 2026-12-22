@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';
 import { IcoShop, IcoAmulet, IcoShieldCheck, IcoDiamond, IcoGlobe } from '@/components/icons';

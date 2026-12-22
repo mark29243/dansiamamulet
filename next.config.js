@@ -19,7 +19,7 @@ const nextConfig = {
     ];
   },
   async redirects() {
-    return [
+    const redirects = [
       {
         source: '/blog/1792158851271',
         destination: '/blog/phra-somdej-bang-khun-phrom-authentication-guide',
@@ -51,6 +51,11 @@ const nextConfig = {
         permanent: false,
       })),
     ];
+    // The Thai pages under /th mirror the same addresses.
+    return redirects.flatMap((r) => [
+      r,
+      { ...r, source: `/th${r.source}`, destination: `/th${r.destination}` },
+    ]);
   },
   images: {
     unoptimized: true,

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import { useLang } from '@/components/LangProvider';
 import { getDict, getCatName } from '@/lib/i18n';

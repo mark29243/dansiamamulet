@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
@@ -64,9 +64,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   console.log('[audit] blog-update', { admin: ctx.user.id, id: params.id, fields: Object.keys(allowed) });
   try {
-    revalidatePath('/blog');
-    revalidatePath('/admin/blog');
-    if (data?.slug) revalidatePath(`/blog/${data.slug}`);
+    revalidatePage('/blog');
+    revalidatePage('/admin/blog');
+    if (data?.slug) revalidatePage(`/blog/${data.slug}`);
   } catch {}
   return NextResponse.json({ post: data });
 }
@@ -83,8 +83,8 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   console.log('[audit] blog-delete', { admin: ctx.user.id, id: params.id });
   try {
-    revalidatePath('/blog');
-    revalidatePath('/admin/blog');
+    revalidatePage('/blog');
+    revalidatePage('/admin/blog');
   } catch {}
   return NextResponse.json({ ok: true });
 }

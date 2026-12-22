@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from '@/components/LangProvider';
 import { IcoPackage, IcoWarning, IcoGlobe, IcoTruck } from '@/components/icons';
 

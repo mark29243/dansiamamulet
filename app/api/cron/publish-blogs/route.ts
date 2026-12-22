@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import { createAdminClient, requireAdmin } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -79,9 +79,9 @@ export async function GET(req: Request) {
 
     if (publishedList.length > 0) {
       try {
-        revalidatePath('/blog');
+        revalidatePage('/blog');
         for (const p of publishedList) {
-          revalidatePath(`/blog/${p.slug}`);
+          revalidatePage(`/blog/${p.slug}`);
         }
       } catch {}
     }

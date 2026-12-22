@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from './SafeImage';
 import { useRecentlyViewed } from './RecentlyViewedProvider';
 import { useLang } from './LangProvider';

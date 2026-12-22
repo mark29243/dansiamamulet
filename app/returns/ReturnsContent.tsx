@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from '@/components/LangProvider';
 import { IcoTrophy, IcoClock, IcoCheck, IcoSearch, IcoMoney, IcoPackage, IcoClipboard } from '@/components/icons';
 import type { ReactNode } from 'react';

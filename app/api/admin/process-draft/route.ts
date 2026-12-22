@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { fetchAllRows } from '@/lib/supabase/paginate';
 import { processDraft } from '@/lib/seo';
@@ -51,9 +51,9 @@ export async function POST(req: Request) {
     const result = await processDraft(admin, draft, usedSlugs, { preserveSlug: slugToKeep });
     await admin.from('products').update({ published: shouldPublish }).eq('id', result.id);
     try {
-      revalidatePath('/');
-      revalidatePath('/shop');
-      if (result.slug) revalidatePath(`/product/${result.slug}`);
+      revalidatePage('/');
+      revalidatePage('/shop');
+      if (result.slug) revalidatePage(`/product/${result.slug}`);
     } catch {}
     return NextResponse.json({
       id: result.id,

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import { useState, useEffect, useCallback } from 'react';
 import { useLang } from '@/components/LangProvider';

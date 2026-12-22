@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import { useLang } from '@/components/LangProvider';
 import { IcoAmulet } from '@/components/icons';

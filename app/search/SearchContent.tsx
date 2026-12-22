@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import { useLang } from '@/components/LangProvider';
 import { useCart } from '@/components/CartProvider';

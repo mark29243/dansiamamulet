@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { createClient } from '@/lib/supabase/client';
 import Image from 'next/image';
 import { useLang } from '@/components/LangProvider';

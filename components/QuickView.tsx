@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import SafeImage from './SafeImage';
 import SwipeableGallery from './SwipeableGallery';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from './LangProvider';
 import { useCart } from './CartProvider';
 import { useToast } from './ToastProvider';
@@ -154,7 +154,7 @@ export default function QuickView({ product, onClose }: { product: Product | nul
             <div style={{ flex: 1, position: 'relative', minHeight: 320, overflow: 'hidden' }}>
               <SwipeableGallery
                 images={activeImages.slice(0, 5)}
-                alt={product.name}
+                alt={displayName}
                 activeIndex={imgIdx}
                 onChangeIndex={setImgIdx}
                 minHeight={320}

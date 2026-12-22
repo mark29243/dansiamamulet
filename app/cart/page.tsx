@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';

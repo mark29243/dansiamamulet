@@ -5,38 +5,51 @@ import type { Metadata } from 'next';
 import type { Product } from '@/lib/types';
 import { INITIAL_PAGE_SIZE, computeCategoryCounts, computeMaxPriceBaht, pageSlice } from '@/lib/shop-data';
 import { CAT_META, SLUG_TO_CAT } from '@/lib/category-meta';
-import { metaDescription, withBrand } from '@/lib/page-title';
+import { metaDescription, thaiMetaDescription, thaiTitle, withBrand } from '@/lib/page-title';
+import { pageAlternates, pageUrl, type PageLang } from '@/lib/locale';
 import { VIRTUES, isVirtueSlug, filterProductsByVirtue } from '@/lib/virtues';
 import HomeShop from '../../HomeShop';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dansiamamulets.com';
-
-function listingUrl(slug: string, page: number): string {
-  return `${siteUrl}/shop/${slug}${page > 1 ? `/page/${page}` : ''}`;
+function listingPath(slug: string, page: number): string {
+  return `/shop/${slug}${page > 1 ? `/page/${page}` : ''}`;
 }
 
-export function categoryMetadata(slug: string, page: number): Metadata {
+export function categoryMetadata(slug: string, page: number, lang: PageLang = 'en'): Metadata {
   const info = isVirtueSlug(slug) ? VIRTUES[slug] : CAT_META[slug];
   if (!info) notFound();
+
+  const path = listingPath(slug, page);
+  const url = pageUrl(path, lang);
+
+  if (lang === 'th') {
+    const title = thaiTitle(page > 1 ? `${info.th} หน้า ${page}` : info.th);
+    const description = thaiMetaDescription(page > 1 ? `หน้า ${page} ${info.desc_th}` : info.desc_th);
+    return {
+      title: { absolute: title },
+      description,
+      keywords: info.keywords,
+      alternates: pageAlternates(path, lang),
+      openGraph: { title, description, url, type: 'website', locale: 'th_TH' },
+    };
+  }
 
   const pageLabel = page > 1 ? `, Page ${page}` : '';
   const base = `${info.en}${pageLabel}`;
   const withThai = `${base} · ${info.th}`;
   const title = withBrand(withThai.length <= 60 ? withThai : base);
   const description = metaDescription(page > 1 ? `Page ${page}. ${info.desc_en}` : info.desc_en);
-  const url = listingUrl(slug, page);
 
   return {
     title: { absolute: title },
     description,
     keywords: info.keywords,
-    alternates: { canonical: url },
+    alternates: pageAlternates(path, lang),
     openGraph: { title, description, url, type: 'website' },
   };
 }
 
 /** One listing page of a category or virtue: /shop/<slug> and /shop/<slug>/page/<n>. */
-export default async function CategoryListing({ slug, page }: { slug: string; page: number }) {
+export default async function CategoryListing({ slug, page, lang = 'en' }: { slug: string; page: number; lang?: PageLang }) {
   const isVirtue = isVirtueSlug(slug);
   const virtue = isVirtue ? VIRTUES[slug] : null;
   const meta = !isVirtue ? CAT_META[slug] : null;
@@ -71,11 +84,12 @@ export default async function CategoryListing({ slug, page }: { slug: string; pa
 
   if (page > 1 && page > Math.ceil(products.length / INITIAL_PAGE_SIZE)) notFound();
 
-  const categoryUrl = `${siteUrl}/shop/${slug}`;
-  const canonicalUrl = listingUrl(slug, page);
+  const th = lang === 'th';
+  const categoryUrl = pageUrl(`/shop/${slug}`, lang);
+  const canonicalUrl = pageUrl(listingPath(slug, page), lang);
   const offset = (page - 1) * INITIAL_PAGE_SIZE;
-  const titleName = isVirtue ? virtue!.en : meta!.en;
-  const descText = isVirtue ? virtue!.desc_en : meta!.desc_en;
+  const titleName = (virtue ?? meta!)[lang];
+  const descText = (virtue ?? meta!)[th ? 'desc_th' : 'desc_en'];
 
   const categoryCounts = computeCategoryCounts(allProducts);
   const maxPrice = computeMaxPriceBaht(products);
@@ -91,8 +105,8 @@ export default async function CategoryListing({ slug, page }: { slug: string; pa
     itemListElement: products.slice(offset, offset + INITIAL_PAGE_SIZE).map((p, i) => ({
       '@type': 'ListItem',
       position: offset + i + 1,
-      url: `${siteUrl}/product/${p.slug}`,
-      name: p.name,
+      url: pageUrl(`/product/${p.slug}`, lang),
+      name: (th && p.name_th) || p.name,
     })),
   };
 
@@ -100,8 +114,8 @@ export default async function CategoryListing({ slug, page }: { slug: string; pa
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
-      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${siteUrl}/shop` },
+      { '@type': 'ListItem', position: 1, name: th ? 'หน้าแรก' : 'Home', item: pageUrl('/', lang) },
+      { '@type': 'ListItem', position: 2, name: th ? 'ร้านค้า' : 'Shop', item: pageUrl('/shop', lang) },
       { '@type': 'ListItem', position: 3, name: titleName, item: categoryUrl },
     ],
   };

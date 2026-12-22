@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import SafeImage from '@/components/SafeImage';
 import ProductCard from '@/components/ProductCard';
 import { useLang } from '@/components/LangProvider';
 import { getDict, getCatName, CAT_SLUG } from '@/lib/i18n';
 import type { Product } from '@/lib/types';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { localizePath } from '@/lib/locale';
 
 type BlogPostProps = {
   post: {
@@ -63,7 +64,9 @@ export default function BlogPostClient({ post, relatedCategories, relatedProduct
     : (post.excerpt_th || post.excerpt);
 
   const rawContent = (displayContent || '').replace(/<div class="copyright-notice"[\s\S]*?<\/div>/gi, '');
-  const cleanContent = sanitizeHtml(rawContent) ?? '';
+  // Links written inside the article stay in the reader's language too.
+  const cleanContent = (sanitizeHtml(rawContent) ?? '')
+    .replace(/href="(\/[^"]*)"/g, (_, href: string) => `href="${localizePath(href, lang)}"`);
 
   const copyrightNotice = (lang === 'zh') ? {
     title: '版权与学术引用声明：',

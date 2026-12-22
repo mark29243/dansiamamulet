@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { fetchAllRows } from '@/lib/supabase/paginate';
 import { notifyGoogleIndex } from '@/lib/google-indexing';
@@ -87,9 +87,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           await notifyGoogleIndex(`${siteUrl}/product/${updated.slug}`);
         }
         try {
-          revalidatePath('/');
-          revalidatePath('/shop');
-          if (updated?.slug) revalidatePath(`/product/${updated.slug}`);
+          revalidatePage('/');
+          revalidatePage('/shop');
+          if (updated?.slug) revalidatePage(`/product/${updated.slug}`);
         } catch {}
         console.log('[audit] product-publish-draft', { admin: ctx.user.id, productId: params.id, slug: result.slug });
         return NextResponse.json({ product: updated });
@@ -141,9 +141,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   console.log('[audit] product-update', { admin: ctx.user.id, productId: params.id, updates: allowed });
 
   try {
-    revalidatePath('/');
-    revalidatePath('/shop');
-    if (data?.slug) revalidatePath(`/product/${data.slug}`);
+    revalidatePage('/');
+    revalidatePage('/shop');
+    if (data?.slug) revalidatePage(`/product/${data.slug}`);
   } catch {}
 
   // Notify Google to index immediately when product is published
@@ -182,8 +182,8 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
 
   console.log('[audit] product-delete', { admin: ctx.user.id, productId: params.id });
   try {
-    revalidatePath('/');
-    revalidatePath('/shop');
+    revalidatePage('/');
+    revalidatePage('/shop');
   } catch {}
 
   return NextResponse.json({ ok: true });

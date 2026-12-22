@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/components/LangProvider';
 import { useToast } from '@/components/ToastProvider';

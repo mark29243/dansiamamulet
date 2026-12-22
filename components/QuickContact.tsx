@@ -2,11 +2,12 @@
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLang } from './LangProvider';
+import { stripThai } from '@/lib/locale';
 
 export default function QuickContact() {
   const { lang } = useLang();
   const pathname = usePathname();
-  const hasStickyBar = pathname?.startsWith('/product/');
+  const hasStickyBar = stripThai(pathname ?? '').startsWith('/product/');
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(true);
   const [showQR, setShowQR] = useState(false);

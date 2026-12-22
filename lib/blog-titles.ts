@@ -22,3 +22,26 @@ export const BLOG_TITLES: Record<string, string> = {
   'somdej-toh-wat-rakang-luang-pu-nak-2495-chronicles': 'Somdej Toh & Luang Pu Nak: Wat Rakang B.E. 2495 Amulets',
   'thao-wessuwan-vaisravana-guardian-northern-quarter': 'Thao Wessuwan (Vaisravana): Guardian and Wealth Deity',
 };
+
+/** The same for the Thai pages. */
+export const BLOG_TITLES_TH: Record<string, string> = {
+  'top-5-thai-wealth-amulets-for-entrepreneurs-and-investors': '5 พระเครื่องสายโชคลาภและค้าขาย ที่เจ้าของธุรกิจนิยม',
+  '1200-years-hariphunchai-terracotta-phra-rod-history': 'พระรอด หริภุญชัย: ประวัติพระเนื้อดินอายุกว่า 1,200 ปี',
+  'phra-somdej-bang-khun-phrom-authentication-guide': 'วิธีดูพระสมเด็จบางขุนพรหม: เนื้อกรุและคราบกรุ',
+  'bhaisajyaguru-phra-kring-navaguna-bronze-makkasan-2485': 'พระกริ่ง 2485: พระไภษัชยคุรุและเนื้อนวโลหะยุคอินโดจีน',
+  'complete-beginners-guide-thai-amulets-rules-taboos-meaning': 'คู่มือบูชาพระเครื่องสำหรับมือใหม่: กฎ ข้อห้าม ความหมาย',
+  'cultural-anthropology-guman-thong-luang-pho-pin-2500': 'กุมารทอง หลวงพ่อพิณ พ.ศ. 2500: ความเชื่อและความจริง',
+  'historical-chronicle-luang-phu-tuad-wat-chang-hai-consecrations': 'ประวัติหลวงพ่อทวด วัดช้างให้ พ.ศ. 2497–2505',
+  'history-phra-khun-phaen-ayutthaya-wat-tham-khao-ngen-2511': 'พระขุนแผน วัดถ้ำเขาเงิน 2511: ประวัติและพิธีเสด็จกลับ',
+  'luang-pho-kuay-wat-kositaram-phra-sivali-chindamanee-theology': 'หลวงพ่อกวย วัดโฆสิตาราม: พระสิวลีและวิชาจินดามณี',
+  'luang-pho-sothorn-bang-pakong-floating-buddha-prosperity': 'หลวงพ่อโสธร: ตำนานพระลอยน้ำแห่งบางปะกง',
+  'phra-buddha-chinnarat-indochina-2485-sacred-history': 'พระพุทธชินราช อินโดจีน 2485: ประวัติการสร้าง',
+  'phra-maheswara-suphan-buri-reversing-misfortune-chin-ngern': 'พระมเหศวร สุพรรณบุรี: พระสองหน้าเนื้อชินเงิน',
+  'phra-nang-phaya-phitsanulok-queen-of-amulets-history': 'พระนางพญา พิษณุโลก: ประวัติราชินีแห่งพระเครื่อง',
+  'phra-nuea-phrom-luang-pu-du-wat-sakae-maha-chakraphat-theology': 'พระเหนือพรหม หลวงปู่ดู่ วัดสะแก: ความหมายและที่มา',
+  'phra-phong-suphan-sacred-clay-wat-phra-si-rattana-mahathat': 'พระผงสุพรรณ: พระเนื้อดินในชุดเบญจภาคี',
+  'phra-pidta-maha-kaccayana-sensory-restraint-theology': 'พระปิดตา: ความหมายของการปิดทวารทั้ง 9',
+  'phra-soom-kor-kamphaeng-phet-golden-inscription-theology': 'พระซุ้มกอ กำแพงเพชร: จารึกลานทองและ “มีกูแล้วไม่จน”',
+  'somdej-toh-wat-rakang-luang-pu-nak-2495-chronicles': 'พระสมเด็จหลวงปู่นาค วัดระฆัง พ.ศ. 2495',
+  'thao-wessuwan-vaisravana-guardian-northern-quarter': 'ท้าวเวสสุวรรณ: ที่มาในพระไตรปิฎกและความเชื่อเรื่องทรัพย์',
+};

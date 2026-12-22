@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { uploadToR2 } from '@/lib/r2';
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
     const jsonBuffer = Buffer.from(JSON.stringify(body), 'utf-8');
     const url = await uploadToR2('homepage-settings.json', jsonBuffer, 'application/json', 'public, max-age=60, must-revalidate');
-    try { revalidatePath('/'); } catch {}
+    try { revalidatePage('/'); } catch {}
 
     return NextResponse.json({ success: true, url });
   } catch (e: any) {

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePage } from '@/lib/revalidate';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAdminClient } from '@/lib/supabase/server';
 import { fetchAllRows } from '@/lib/supabase/paginate';
@@ -148,8 +148,8 @@ export async function GET(req: Request) {
 
   if (results.some((r) => r.status === 'published')) {
     try {
-      revalidatePath('/');
-      revalidatePath('/shop');
+      revalidatePage('/');
+      revalidatePage('/shop');
     } catch {}
   }
 

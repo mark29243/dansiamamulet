@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useEffect, useState } from 'react';
 import { useLang } from '@/components/LangProvider';
 

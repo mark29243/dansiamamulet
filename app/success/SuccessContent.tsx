@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { getDict } from '@/lib/i18n';

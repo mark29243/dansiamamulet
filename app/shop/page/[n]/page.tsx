@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageAlternates } from '@/lib/locale';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { parsePageParam } from '@/lib/shop-data';
 import ShopListing from '../../ShopListing';
@@ -16,7 +17,7 @@ export function generateMetadata({ params }: { params: { n: string } }): Metadat
   return {
     title: `Shop Thai Amulets, Page ${page}`,
     description: `Page ${page} of our full collection of Thai Buddhist amulets: Somdej, Luang Pho, Takrut, coin amulets and more. Worldwide shipping.`,
-    alternates: { canonical: `/shop/page/${page}` },
+    alternates: pageAlternates(`/shop/page/${page}`, 'en'),
     openGraph: { title: `Shop Thai Amulets, Page ${page} · Dan Siam Amulets`, url: `/shop/page/${page}`, type: 'website' },
   };
 }

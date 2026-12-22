@@ -46,3 +46,38 @@ export function metaDescription(text: string, max = 160): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length <= max ? clean : cutAtWord(clean, max - 1) + '…';
 }
+
+// Thai vowel and tone marks sit above or below a letter and take no width.
+const thaiWidth = (text: string) => text.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length;
+
+/** Cuts Thai text at a space, or between words when there is no space to use. */
+function cutThai(text: string, max: number): string {
+  const clean = text.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim();
+  if (thaiWidth(clean) <= max) return clean;
+  let out = '';
+  for (const { segment } of new Intl.Segmenter('th', { granularity: 'word' }).segment(clean)) {
+    if (thaiWidth(out + segment) > max) break;
+    out += segment;
+  }
+  const space = out.lastIndexOf(' ');
+  if (space > out.length * 0.6) out = out.slice(0, space);
+  return out.replace(/[\s,;:·–—\-/&(+“"]+$/, '').replace(/\s(?:ปี|พ\.ศ\.|วัด|หลวงปู่|หลวงพ่อ|จ\.|อ\.|และ|เนื้อ|รุ่น|พิมพ์|เลข|หมายเลข|น้ำหนัก|ทองคำแท้)$/, '');
+}
+
+/** Thai <title>: shortened to fit, keeping the Buddhist-era year when there is exactly one. */
+export function thaiTitle(name: string): string {
+  const clean = name.replace(/\u200B/g, '').replace(/\s+/g, ' ').replace(/^[\s/]+/, '').trim();
+  if (thaiWidth(clean) + BRAND.length <= TITLE_MAX) return clean + BRAND;
+  if (thaiWidth(clean) <= TITLE_MAX) return clean;
+  const years = clean.match(/(?<!\d)2[45]\d{2}(?!\d)/g) ?? [];
+  const short = cutThai(clean, TITLE_MAX);
+  if (years.length !== 1 || short.includes(years[0])) return short;
+  const suffix = ` ปี ${years[0]}`;
+  return cutThai(clean, TITLE_MAX - suffix.length) + suffix;
+}
+
+/** Thai meta description. */
+export function thaiMetaDescription(text: string, max = 150): string {
+  const clean = text.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim();
+  return thaiWidth(clean) <= max ? clean : cutThai(clean, max - 1) + '…';
+}

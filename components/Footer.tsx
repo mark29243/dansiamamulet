@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { useLang } from './LangProvider';
 import { useToast } from './ToastProvider';
 import { getDict } from '@/lib/i18n';

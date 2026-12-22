@@ -66,9 +66,9 @@ export async function POST(req: Request) {
   
   // Revalidate cache
   try {
-    const { revalidatePath } = require('next/cache');
-    revalidatePath('/blog');
-    revalidatePath('/admin/blog');
+    const { revalidatePage } = require('@/lib/revalidate');
+    revalidatePage('/blog');
+    revalidatePage('/admin/blog');
   } catch (err) {}
 
   return NextResponse.json({ post: data });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/components/LocalLink';
 import { IcoSearch, IcoCart, IcoUser, IcoPhone, IcoMail } from '@/components/icons';
 import { useLang } from './LangProvider';
 import { useCart } from './CartProvider';
