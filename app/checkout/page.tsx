@@ -509,7 +509,7 @@ export default function CheckoutPage() {
               {([
                 { id: 'card', label: lang === 'zh' ? '银行卡' : lang === 'th' ? 'บัตร' : 'Card', sub: 'Visa / MC' },
                 { id: 'promptpay', label: lang === 'th' ? 'พร้อมเพย์' : 'PromptPay', sub: lang === 'th' ? 'สแกน QR' : 'QR' },
-                { id: 'alipay', label: '支付宝', sub: 'Alipay' },
+                { id: 'alipay', label: lang === 'zh' ? '支付宝' : 'Alipay', sub: lang === 'zh' ? 'Alipay' : 'CNY' },
               ] as const).map((m) => (
                 <button
                   key={m.id}

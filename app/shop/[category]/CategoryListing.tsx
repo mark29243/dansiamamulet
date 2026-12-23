@@ -6,7 +6,7 @@ import type { Product } from '@/lib/types';
 import { INITIAL_PAGE_SIZE, computeCategoryCounts, computeMaxPriceBaht, pageSlice } from '@/lib/shop-data';
 import { CAT_META, SLUG_TO_CAT } from '@/lib/category-meta';
 import { metaDescription, thaiMetaDescription, thaiTitle, withBrand } from '@/lib/page-title';
-import { pageAlternates, pageUrl, type PageLang } from '@/lib/locale';
+import { pageAlternates, pageUrl, thaiKeywords, type PageLang } from '@/lib/locale';
 import { VIRTUES, isVirtueSlug, filterProductsByVirtue } from '@/lib/virtues';
 import HomeShop from '../../HomeShop';
 
@@ -27,7 +27,7 @@ export function categoryMetadata(slug: string, page: number, lang: PageLang = 'e
     return {
       title: { absolute: title },
       description,
-      keywords: info.keywords,
+      keywords: thaiKeywords(info.keywords),
       alternates: pageAlternates(path, lang),
       openGraph: { title, description, url, type: 'website', locale: 'th_TH' },
     };

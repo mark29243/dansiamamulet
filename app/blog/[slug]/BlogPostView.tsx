@@ -46,7 +46,7 @@ export async function blogPostMetadata(slug: string, lang: PageLang): Promise<Me
   return {
     title: { absolute: th ? thaiTitle(BLOG_TITLES_TH[slug] ?? title) : articleTitle(BLOG_TITLES[slug] ?? (enTitle || thTitle)) },
     description: desc,
-    keywords: [enTitle, thTitle, post.title_zh, post.category, 'Thai amulet', 'พระเครื่อง']
+    keywords: [enTitle, thTitle, th ? null : post.title_zh, post.category, 'Thai amulet', 'พระเครื่อง']
       .filter((v): v is string => Boolean(v && v.trim())),
     alternates: pageAlternates(path, lang, hasThaiPage(post)),
     openGraph: {

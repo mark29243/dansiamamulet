@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import type { Product } from '@/lib/types';
 import { getCatName, primaryCategory } from '@/lib/i18n';
 import { metaDescription, productTitle, thaiMetaDescription, thaiTitle } from '@/lib/page-title';
-import { hasThaiText, localizePath, pageAlternates, pageUrl, type PageLang } from '@/lib/locale';
+import { hasThaiText, localizePath, pageAlternates, pageUrl, thaiKeywords, type PageLang } from '@/lib/locale';
 import ProductDetail from './ProductDetail';
 import ViewTracker from './ViewTracker';
 
@@ -98,10 +98,11 @@ export async function productMetadata(slug: string, lang: PageLang): Promise<Met
     : metaDescription((isEnglishShort ? p.short : null) || p.description || p.name);
   const path = `/product/${p.slug || slug}`;
   const canonicalUrl = pageUrl(path, lang);
+  const keywords = [p.name, p.name_th ?? '', p.name_zh ?? '', 'Thai amulet', 'พระเครื่อง', '泰国佛牌', p.category].filter(Boolean);
   return {
     title: { absolute: th ? thaiTitle(name) : productTitle(name) },
     description: desc,
-    keywords: [p.name, p.name_th ?? '', p.name_zh ?? '', 'Thai amulet', 'พระเครื่อง', '泰国佛牌', p.category].filter(Boolean),
+    keywords: th ? thaiKeywords(keywords) : keywords,
     alternates: pageAlternates(path, lang, hasThaiPage(p)),
     openGraph: {
       title: `${name} · Dan Siam Amulets`,
@@ -140,7 +141,7 @@ export default async function ProductView({ slug, lang }: { slug: string; lang: 
     '@context': 'https://schema.org',
     '@type': 'Product',
     name,
-    alternateName: [th ? p.name : p.name_th, p.name_zh].filter(Boolean),
+    alternateName: (th ? [p.name] : [p.name_th, p.name_zh]).filter(Boolean),
     description: (th && p.description_th) || p.description || p.short,
     image: p.images ?? [],
     brand: { '@type': 'Brand', name: 'Dan Siam Amulets' },

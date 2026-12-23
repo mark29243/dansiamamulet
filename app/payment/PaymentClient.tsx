@@ -191,7 +191,7 @@ export default function PaymentClient() {
                   fontSize: 20, fontWeight: 700,
                   flexShrink: 0, fontFamily: 'sans-serif',
                 }}>
-                  {m.iconText}
+                  {m.id === 'alipay' && lang !== 'zh' ? 'A' : m.iconText}
                 </div>
 
                 <div style={{ flex: 1, minWidth: 200 }}>

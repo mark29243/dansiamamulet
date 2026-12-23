@@ -114,18 +114,18 @@ function AlipayInner() {
   }
 
   const steps = [
-    { icon: <IcoMobile size={24} />, primary: lang === 'th' ? 'สแกน QR' : lang === 'zh' ? '扫码' : 'Scan QR', sub: lang === 'zh' ? 'Scan QR' : '扫码' },
+    { icon: <IcoMobile size={24} />, primary: lang === 'th' ? 'สแกน QR' : lang === 'zh' ? '扫码' : 'Scan QR', sub: lang === 'en' ? '扫码' : 'Scan QR' },
     { arrow: true },
     { icon: <IcoMoney size={24} />, primary: lang === 'th' ? `โอน ¥${displayAmount}` : lang === 'zh' ? `转账 ¥${displayAmount}` : `Pay ¥${displayAmount}`, sub: 'Alipay CNY' },
     { arrow: true },
-    { icon: <IcoUpload size={24} />, primary: lang === 'th' ? 'ส่งสลิป' : lang === 'zh' ? '上传截图' : 'Upload Slip', sub: lang === 'zh' ? 'Upload Slip' : '上传截图' },
+    { icon: <IcoUpload size={24} />, primary: lang === 'th' ? 'ส่งสลิป' : lang === 'zh' ? '上传截图' : 'Upload Slip', sub: lang === 'en' ? '上传截图' : 'Upload Slip' },
   ];
 
   return (
     <div className="container animate-fade-in" style={{ padding: '48px 24px 80px', maxWidth: 520, textAlign: 'center' }}>
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 48, marginBottom: 8 }}>支付宝</div>
+        <div style={{ fontSize: 48, marginBottom: 8 }}>{lang === 'zh' ? '支付宝' : 'Alipay'}</div>
         <h1 className="serif" style={{ fontSize: 22, fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>
           {lang === 'th' ? 'ชำระเงินผ่าน Alipay' : lang === 'zh' ? '支付宝 Alipay 付款' : 'Pay with Alipay'}
         </h1>

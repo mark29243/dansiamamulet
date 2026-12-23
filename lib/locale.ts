@@ -48,11 +48,20 @@ export function hasThaiText(text?: string | null): boolean {
   return !!text && /[ก-๙]/.test(text);
 }
 
+const CHINESE = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+/** Keywords for a Thai page: the shared list without its Chinese entries. */
+export function thaiKeywords(keywords: string[]): string[] {
+  return keywords.filter((k) => !CHINESE.test(k));
+}
+
 /** Metadata for a fixed Thai page. */
 export function thaiPageMetadata(path: string, title: string, description: string): Metadata {
   return {
     title: { absolute: title },
     description,
+    // Set here so the page does not inherit the root layout's keywords, which include Chinese.
+    keywords: ['พระเครื่อง', 'พระเครื่องแท้', 'พระเกจิ', 'เครื่องราง', 'Thai amulet', 'Dan Siam'],
     alternates: pageAlternates(path, 'th'),
     openGraph: {
       title,
