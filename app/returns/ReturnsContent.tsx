@@ -21,7 +21,7 @@ const CONTENT = {
         { icon: <IcoCheck size={22} />, title: 'เงื่อนไขสินค้า', text: 'สินค้าต้องอยู่ในสภาพเดิม ไม่มีร่องรอยการใช้งาน' },
         { icon: <IcoSearch size={22} />, title: 'เหตุผล', text: 'สินค้าแท้แต่ต้องการคืน แจ้งได้ภายใน 7 วัน โดยสินค้าต้องอยู่ในสภาพเดิม หรือกรณีที่พิสูจน์ได้ว่าสินค้าไม่แท้' },
         { icon: <IcoMoney size={22} />, title: 'การคืนเงิน', text: 'คืนเงินเต็มจำนวนภายใน 5-7 วันทำการ หลังได้รับสินค้าคืน' },
-        { icon: <IcoPackage size={22} />, title: 'ค่าส่งคืน', text: 'ทางร้านเป็นผู้รับผิดชอบค่าส่งสินค้าคืน' },
+        { icon: <IcoPackage size={22} />, title: 'ค่าส่งคืน', text: 'ลูกค้าเป็นผู้ออกค่าส่งคืน ยกเว้นกรณีที่สินค้าไม่แท้ ทางร้านเป็นผู้ออกให้' },
       ] as ReturnItem[],
     },
     process: {
@@ -49,7 +49,7 @@ const CONTENT = {
         { icon: <IcoCheck size={22} />, title: 'Condition', text: 'Item must be in original condition with no signs of use' },
         { icon: <IcoSearch size={22} />, title: 'Reason', text: 'If the item is genuine but you would like to return it, tell us within 7 days and send it back in original condition. Returns are also accepted if an item is proven to be inauthentic' },
         { icon: <IcoMoney size={22} />, title: 'Refund', text: 'Full refund within 5-7 business days after we receive the item back' },
-        { icon: <IcoPackage size={22} />, title: 'Return Shipping', text: 'We cover all return shipping costs' },
+        { icon: <IcoPackage size={22} />, title: 'Return Shipping', text: 'The customer pays for return shipping. If the item is not genuine, we pay for it' },
       ] as ReturnItem[],
     },
     process: {
@@ -77,7 +77,7 @@ const CONTENT = {
         { icon: <IcoCheck size={22} />, title: '商品状态', text: '商品必须保持原始状态，无使用痕迹' },
         { icon: <IcoSearch size={22} />, title: '原因', text: '商品为正品但您希望退货：请在7天内联系我们，且商品须保持原状。经证明为非正品的商品也可退货' },
         { icon: <IcoMoney size={22} />, title: '退款', text: '收到退货后5-7个工作日内全额退款' },
-        { icon: <IcoPackage size={22} />, title: '退货运费', text: '店铺承担退货运费' },
+        { icon: <IcoPackage size={22} />, title: '退货运费', text: '退货运费由客户承担；如商品为非正品，则由本店承担' },
       ] as ReturnItem[],
     },
     process: {

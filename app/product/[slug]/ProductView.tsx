@@ -160,6 +160,7 @@ export default async function ProductView({ slug, lang }: { slug: string; lang: 
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
         merchantReturnDays: 7,
         returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
       },
       shippingDetails: [
         buildShippingDetail(['TH'], price >= 1000 ? '0' : '50', 1, 3),
