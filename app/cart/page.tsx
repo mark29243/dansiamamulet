@@ -156,7 +156,7 @@ export default function CartPage() {
                     )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <span className="serif" style={{ fontSize: 16, color: 'var(--gold-dark)', fontWeight: 600 }}>
-                      {amounts.single(item.price)}
+                      {item.qty === 1 ? amounts.items[idx] : amounts.single(item.price)}
                     </span>
                     {/* Qty stepper */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--cream-dark)', borderRadius: 'var(--radius)' }}>
