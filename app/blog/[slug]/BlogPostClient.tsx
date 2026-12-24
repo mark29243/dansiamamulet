@@ -108,7 +108,7 @@ export default function BlogPostClient({ post, relatedCategories, relatedProduct
         <div style={{ fontSize: 12, color: 'var(--text-faint)', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <span>{new Date(post.created_at).toLocaleDateString(
             lang === 'th' ? 'th-TH' : lang === 'zh' ? 'zh-CN' : 'en-GB', 
-            { day: 'numeric', month: 'long', year: 'numeric' }
+            { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' }
           )}</span>
           <span>👁 {viewCount} {t.blog.views}</span>
         </div>

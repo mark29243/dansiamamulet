@@ -7,7 +7,8 @@ import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { useToast } from '@/components/ToastProvider';
 import { getDict } from '@/lib/i18n';
-import { useFormatPrice } from '@/components/CurrencyProvider';
+import { useCurrency } from '@/components/CurrencyProvider';
+import { formatCheckoutAmounts } from '@/lib/checkout-amounts';
 import { IcoCart, IcoShop, IcoTruck, IcoCelebrate, IcoLock, IcoPackage } from '@/components/icons';
 import RecentlyViewedRow from '@/components/RecentlyViewedRow';
 
@@ -16,7 +17,7 @@ const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 — domestic (Thailand) only
 export default function CartPage() {
   const { items, setQty, remove, subtotal, count, clear, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
-  const formatPrice = useFormatPrice();
+  const { rates } = useCurrency();
   const { toast } = useToast();
   const t = getDict(lang);
   const syncedIdsRef = useRef('');
@@ -41,6 +42,13 @@ export default function CartPage() {
   }, [hydrated, items, syncCatalog]);
 
   const hasOutOfStock = items.some((i) => i.maxStock === 0);
+
+  // Same amounts as the checkout page, so the two never disagree.
+  const amounts = formatCheckoutAmounts(
+    { items: items.map((i) => i.price * i.qty), shipping: 0, discount: 0 },
+    lang,
+    rates
+  );
 
   const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
@@ -87,10 +95,10 @@ export default function CartPage() {
             <span style={{ color: 'var(--jade)', display: 'flex' }}><IcoTruck size={20} /></span>
             <span style={{ fontSize: 13, color: 'var(--text)' }}>
               {lang === 'th'
-                ? <>เพิ่มอีก <strong style={{ color: 'var(--jade)' }}>{formatPrice(remaining, lang)}</strong> เพื่อรับ <strong>ส่งฟรี</strong> (เฉพาะในไทย)</>
+                ? <>เพิ่มอีก <strong style={{ color: 'var(--jade)' }}>{amounts.single(remaining)}</strong> เพื่อรับ <strong>ส่งฟรี</strong> (เฉพาะในไทย)</>
                 : lang === 'zh'
-                ? <>再购 <strong style={{ color: 'var(--jade)' }}>{formatPrice(remaining, lang)}</strong> 即可享 <strong>免运费</strong>（仅限泰国境内）</>
-                : <>Add <strong style={{ color: 'var(--jade)' }}>{formatPrice(remaining, lang)}</strong> more for <strong>FREE shipping</strong> (within Thailand)</>
+                ? <>再购 <strong style={{ color: 'var(--jade)' }}>{amounts.single(remaining)}</strong> 即可享 <strong>免运费</strong>（仅限泰国境内）</>
+                : <>Add <strong style={{ color: 'var(--jade)' }}>{amounts.single(remaining)}</strong> more for <strong>FREE shipping</strong> (within Thailand)</>
               }
             </span>
           </div>
@@ -148,7 +156,7 @@ export default function CartPage() {
                     )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <span className="serif" style={{ fontSize: 16, color: 'var(--gold-dark)', fontWeight: 600 }}>
-                      {formatPrice(item.price, lang)}
+                      {amounts.single(item.price)}
                     </span>
                     {/* Qty stepper */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--cream-dark)', borderRadius: 'var(--radius)' }}>
@@ -181,7 +189,7 @@ export default function CartPage() {
 
                 <div style={{ textAlign: 'right' }} className="hide-mobile">
                   <div className="serif" style={{ fontSize: 16, fontWeight: 600, color: 'var(--gold-dark)' }}>
-                    {formatPrice(item.price * item.qty, lang)}
+                    {amounts.items[idx]}
                   </div>
                 </div>
               </div>
@@ -203,7 +211,7 @@ export default function CartPage() {
             {t.cart.orderSummary}
           </h2>
 
-          <Row label={`${t.cart.subtotal} (${count})`} value={formatPrice(subtotal, lang)} />
+          <Row label={`${t.cart.subtotal} (${count})`} value={amounts.subtotal} />
           <Row
             label={t.cart.shipping}
             value={remaining > 0 ? (lang === 'th' ? 'คำนวณในขั้นถัดไป' : lang === 'zh' ? '下一步计算' : 'Next step') : <span style={{ color: 'var(--jade)', fontWeight: 600 }}>{t.cart.shippingFree}</span>}
@@ -215,7 +223,7 @@ export default function CartPage() {
               {t.cart.total}
             </span>
             <span className="serif" style={{ fontSize: 24, fontWeight: 600, color: 'var(--gold-dark)' }}>
-              {formatPrice(subtotal, lang)}
+              {amounts.total}
             </span>
           </div>
 

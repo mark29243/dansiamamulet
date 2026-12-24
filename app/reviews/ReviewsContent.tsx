@@ -59,7 +59,7 @@ export default function ReviewsContent() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <Stars n={r.rating} />
                 <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                  {new Date(r.created_at).toLocaleDateString(lang === 'th' ? 'th-TH' : lang === 'zh' ? 'zh-CN' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                  {new Date(r.created_at).toLocaleDateString(lang === 'th' ? 'th-TH' : lang === 'zh' ? 'zh-CN' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Bangkok' })}
                 </span>
               </div>
               <p style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.8, marginBottom: 14 }}>{r.body}</p>

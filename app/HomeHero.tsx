@@ -212,6 +212,7 @@ export default function HomeHero({
         </div>
       </div>
 
+      {/* No quotes or > in here: React escapes them on the server and hydration then fails. */}
       <style>{`
         .cat-card:hover {
           transform: translateY(-4px);
@@ -222,7 +223,7 @@ export default function HomeHero({
           transform: scale(1.05);
         }
         @media (max-width: 768px) {
-          [data-grid="trust-bar"], [data-grid="cats"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          [data-grid=trust-bar], [data-grid=cats] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
           [data-hero-inner] { padding: 48px 16px !important; }
           [data-cats-section] { padding: 36px 16px !important; }
           [data-tag-pill] { font-size: 10px !important; padding: 6px 12px !important; text-align: center !important; max-width: 100% !important; box-sizing: border-box !important; }

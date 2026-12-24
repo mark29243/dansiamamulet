@@ -188,7 +188,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
 
       <style>{`
         @media (max-width: 768px) {
-          [data-grid="order"] { grid-template-columns: 1fr !important; }
+          [data-grid=order] { grid-template-columns: 1fr !important; }
         }
       `}</style>
     </div>

@@ -75,7 +75,7 @@ export default function BlogGrid({ posts }: { posts: BlogPost[] }) {
               <div style={{ marginTop: 'auto', paddingTop: 12, fontSize: 11, color: 'var(--text-faint)' }}>
                 {new Date(post.created_at).toLocaleDateString(
                   lang === 'th' ? 'th-TH' : lang === 'zh' ? 'zh-CN' : 'en-GB',
-                  { day: 'numeric', month: 'long', year: 'numeric' }
+                  { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' }
                 )}
               </div>
             </div>
