@@ -268,7 +268,9 @@ export async function POST(req: Request) {
         discount_code: discount_code?.toUpperCase().trim() || null,
         carrier: effectiveCarrier,
         total,
-        currency: isAlipay ? 'cny' : 'thb',
+        // subtotal, shipping_cost, discount_amount and total are always THB satang.
+        // The CNY amount an Alipay customer pays is kept in notes.
+        currency: 'thb',
         status: payment_method === 'alipay' ? 'pending_alipay' : 'pending',
         notes: isAlipay ? JSON.stringify({ alipay_cny: totalCny, cny_rate: cnyRate }) : null,
       })

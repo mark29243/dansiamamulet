@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { labelToken } from '@/lib/label-token';
 import { formatPrice } from '@/lib/utils';
 import type { Order } from '@/lib/types';
+import { parseAlipayNotes } from '@/lib/alipay';
 import OrderActions from './OrderActions';
 import { IcoCalendar } from '@/components/icons';
 
@@ -22,6 +23,7 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
   const o = order as Order;
   const orderNo = o.id.slice(0, 8).toUpperCase();
   const items = Array.isArray(o.items) ? o.items : [];
+  const alipay = parseAlipayNotes(o.notes);
 
   return (
     <div className="container" style={{ padding: '32px 24px 60px', maxWidth: 1000 }}>
@@ -116,6 +118,22 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.customer_phone}</div>
           </div>
+
+          {/* Alipay amount to match against the slip */}
+          {alipay && (
+            <div className="card" style={{ padding: 18, marginBottom: 16, border: '1px solid rgba(0,164,233,0.3)', background: 'rgba(0,164,233,0.04)' }}>
+              <h3 className="serif" style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: '#0070ba', marginBottom: 10 }}>
+                ยอด Alipay ที่ต้องได้รับ
+              </h3>
+              <div className="serif" style={{ fontSize: 26, fontWeight: 700, color: '#0070ba' }}>¥{alipay.cny}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                จากยอด {formatPrice(o.total)}{alipay.rate ? ` · เรต ฿1 = ¥${alipay.rate}` : ''}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>
+                เทียบกับยอดในสลิปและในบัญชี Alipay ก่อนกดอนุมัติ
+              </div>
+            </div>
+          )}
 
           {/* Alipay slip */}
           {o.payment_slip_url && (

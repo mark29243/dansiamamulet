@@ -15,6 +15,8 @@ export type CarrierCode =
 export interface ShippingOption {
   carrier: CarrierCode;
   label: string;
+  labelTh?: string;
+  labelZh?: string;
   sublabel: string;
   estimatedDays: string;
   cost: number;       // satang (standard area)
@@ -163,12 +165,14 @@ export function isRemotePostal(postal: string): boolean {
 const DOMESTIC_CARRIERS: {
   carrier: CarrierCode;
   label: string;
+  labelTh?: string;
+  labelZh?: string;
   sublabel: string;
   estimatedDays: string;
   cost: number;
   remoteCost: number;
 }[] = [
-  { carrier: 'thaipost', label: 'ไปรษณีย์ไทย', sublabel: 'EMS / Registered',  estimatedDays: '1–3', cost: 5000,  remoteCost: 6000  },
+  { carrier: 'thaipost', label: 'Thailand Post', labelTh: 'ไปรษณีย์ไทย', labelZh: '泰国邮政', sublabel: 'EMS / Registered',  estimatedDays: '1–3', cost: 5000,  remoteCost: 6000  },
   { carrier: 'flash',    label: 'Flash Express', sublabel: 'Express',           estimatedDays: '1–3', cost: 5000,  remoteCost: 10000 },
   { carrier: 'kerry',    label: 'Kerry Express', sublabel: 'Express',           estimatedDays: '1–3', cost: 5000,  remoteCost: 10000 },
 ];

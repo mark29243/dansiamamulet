@@ -7,7 +7,8 @@ import { useCart } from '@/components/CartProvider';
 import { useLang } from '@/components/LangProvider';
 import { useToast } from '@/components/ToastProvider';
 import { getDict } from '@/lib/i18n';
-import { useFormatPrice } from '@/components/CurrencyProvider';
+import { useCurrency } from '@/components/CurrencyProvider';
+import { formatCheckoutAmounts } from '@/lib/checkout-amounts';
 import type { ShippingOption, CarrierCode } from '@/lib/shipping';
 import { isRemotePostal } from '@/lib/shipping';
 import { IcoLock, IcoWarning } from '@/components/icons';
@@ -18,7 +19,7 @@ const FREE_SHIPPING_THRESHOLD = 100000; // ฿1,000 domestic only
 export default function CheckoutPage() {
   const { items, subtotal, hydrated, syncCatalog } = useCart();
   const { lang } = useLang();
-  const formatPrice = useFormatPrice();
+  const { rates } = useCurrency();
   const { toast } = useToast();
   const t = getDict(lang);
   const router = useRouter();
@@ -132,7 +133,13 @@ export default function CheckoutPage() {
   const shipping = (isTH && subtotal >= FREE_SHIPPING_THRESHOLD) ? 0 : baseShipping;
   const rawDiscountAmount = (discountPercent ? Math.round(subtotal * discountPercent / 100) : 0) + (discountFreeShip ? shipping : 0);
   const discountAmount = Math.min(rawDiscountAmount, subtotal + shipping);
-  const total = subtotal - discountAmount + shipping;
+  const amounts = formatCheckoutAmounts(
+    { items: items.map((i) => i.price * i.qty), shipping, discount: discountAmount },
+    lang,
+    rates
+  );
+  const carrierLabel = (o: ShippingOption) =>
+    (lang === 'th' ? o.labelTh : lang === 'zh' ? o.labelZh : undefined) ?? o.label;
 
   async function applyDiscount() {
     if (!discountCode.trim()) return;
@@ -366,7 +373,7 @@ export default function CheckoutPage() {
                             </span>
                             <div>
                               <div style={{ fontWeight: 600, fontSize: 14, color: selected ? 'var(--gold-dark)' : 'var(--text)' }}>
-                                {opt.label}
+                                {carrierLabel(opt)}
                               </div>
                               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                                 {opt.tracked ? '📦 ' : '✉️ '}
@@ -375,7 +382,7 @@ export default function CheckoutPage() {
                             </div>
                           </div>
                           <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 18, fontWeight: 600, color: 'var(--gold-dark)', whiteSpace: 'nowrap' }}>
-                            {formatPrice(displayCost, lang)}
+                            {amounts.single(displayCost)}
                           </div>
                         </button>
                       );
@@ -426,7 +433,7 @@ export default function CheckoutPage() {
           </h2>
 
           <div style={{ marginBottom: 16, maxHeight: 240, overflowY: 'auto' }}>
-            {items.map((i) => {
+            {items.map((i, index) => {
               const itemName = lang === 'th' ? (i.name_th || i.name) : i.name;
               return (
                 <div key={i.product_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '6px 0', fontSize: 12, gap: 12 }}>
@@ -435,7 +442,7 @@ export default function CheckoutPage() {
                     <span style={{ color: 'var(--text-faint)', display: 'block', fontSize: 11, marginTop: 2 }}>{t.cart.qty}: {i.qty}</span>
                   </span>
                   <span style={{ fontFamily: "'Cormorant Garamond', serif", color: 'var(--gold-dark)', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>
-                    {formatPrice(i.price * i.qty, lang)}
+                    {amounts.items[index]}
                   </span>
                 </div>
               );
@@ -443,7 +450,7 @@ export default function CheckoutPage() {
           </div>
 
           <div style={{ borderTop: '1px solid var(--cream-dark)', paddingTop: 12 }}>
-            <SumRow l={t.cart.subtotal} v={formatPrice(subtotal, lang)} />
+            <SumRow l={t.cart.subtotal} v={amounts.subtotal} />
             {/* Discount code */}
             <div style={{ marginBottom: 10 }}>
               {(discountPercent || discountFreeShip) ? (
@@ -453,7 +460,7 @@ export default function CheckoutPage() {
                     {discountPercent ? ` (-${discountPercent}%)` : ''}
                     {discountFreeShip ? ` · ${lang === 'th' ? 'ส่งฟรี' : lang === 'zh' ? '免运费' : 'Free shipping'}` : ''}
                   </span>
-                  <span style={{ fontSize: 13, color: '#2D5A3D', fontWeight: 600 }}>-{formatPrice(discountAmount, lang)}</span>
+                  <span style={{ fontSize: 13, color: '#2D5A3D', fontWeight: 600 }}>-{amounts.discount}</span>
                   <button type="button" onClick={() => { setDiscountPercent(null); setDiscountFreeShip(false); setDiscountCode(''); }} style={{ background: 'none', border: 'none', fontSize: 14, cursor: 'pointer', color: 'var(--text-muted)', padding: '0 0 0 8px' }}>✕</button>
                 </div>
               ) : (
@@ -485,18 +492,18 @@ export default function CheckoutPage() {
                 ) : !selectedOption ? (
                   <span style={{ color: 'var(--text-faint)', fontSize: 12 }}>—</span>
                 ) : (
-                  formatPrice(shipping, lang)
+                  amounts.shipping
                 )
               }
             />
             {selectedOption && (
               <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'right', marginTop: -4, marginBottom: 4 }}>
-                {selectedOption.label}{isTH && isRemote ? ` · ${lang === 'th' ? 'พื้นที่ห่างไกล' : lang === 'zh' ? '偏远地区' : 'Remote'}` : ''}
+                {carrierLabel(selectedOption)}{isTH && isRemote ? ` · ${lang === 'th' ? 'พื้นที่ห่างไกล' : lang === 'zh' ? '偏远地区' : 'Remote'}` : ''}
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px solid var(--cream-dark)', paddingTop: 14, marginTop: 10 }}>
               <span className="serif" style={{ fontSize: 13, textTransform: 'uppercase', letterSpacing: 2, color: 'var(--text)', fontWeight: 600 }}>{t.cart.total}</span>
-              <span className="serif" style={{ fontSize: 22, fontWeight: 600, color: 'var(--gold-dark)' }}>{formatPrice(total, lang)}</span>
+              <span className="serif" style={{ fontSize: 22, fontWeight: 600, color: 'var(--gold-dark)' }}>{amounts.total}</span>
             </div>
           </div>
 
