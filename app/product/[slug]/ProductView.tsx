@@ -158,7 +158,7 @@ export default async function ProductView({ slug, lang }: { slug: string; lang: 
         '@type': 'MerchantReturnPolicy',
         applicableCountry: SHIPPING_COUNTRIES,
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-        merchantReturnDays: 14,
+        merchantReturnDays: 7,
         returnMethod: 'https://schema.org/ReturnByMail',
       },
       shippingDetails: [

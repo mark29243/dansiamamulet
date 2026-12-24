@@ -101,8 +101,8 @@ const FAQ: Record<'th' | 'en' | 'zh', FAQItem[]> = {
     { q: 'How long does shipping take?', a: 'Within Thailand: 2-3 days. Asia: 5-7 days. Worldwide: 7-14 days. Full tracking included.' },
     { q: 'What payment methods do you accept?', a: 'Visa/Mastercard credit & debit cards, PromptPay (Thailand), Alipay & WeChat Pay (China) — all processed securely via Stripe.' },
     { q: 'Is shipping insured?', a: 'Yes, every shipment is insured. If damage occurs in transit, we will replace your order immediately.' },
-    { q: 'Can I send an amulet as a gift?', a: 'Absolutely. Every amulet ships in a beautiful wooden box. Gift wrapping and personalized cards are available on request.' },
-    { q: 'How do I venerate this amulet?', a: 'Each amulet ships with a TH/EN/ZH veneration guide including the appropriate mantra and basic ceremony.' },
+    { q: 'Can I send an amulet as a gift?', a: 'Absolutely. Gift wrapping and personalized cards are available on request.' },
+    { q: 'How do I venerate this amulet?', a: 'Generally, light incense, offer flowers or water, and recite the mantra 3 or 9 times while focusing your intention.' },
     { q: 'How can I contact you?', a: contactLinks },
   ],
   zh: [
@@ -110,8 +110,8 @@ const FAQ: Record<'th' | 'en' | 'zh', FAQItem[]> = {
     { q: '物流需要多长时间？', a: '泰国境内：2-3天。亚洲：5-7天。全球：7-14天。提供全程物流追踪。' },
     { q: '支持哪些付款方式？', a: 'Visa/Mastercard信用卡及借记卡、PromptPay（泰国）、支付宝及微信支付（中国）—— 全部通过Stripe安全处理。' },
     { q: '运输有保险吗？', a: '是的，每批货物都有保险。如运输过程中发生损坏，我们将立即更换您的订单。' },
-    { q: '可以作为礼物寄送吗？', a: '当然可以。每件佛牌都装在精美的木盒中。可根据要求提供礼品包装和个性化卡片。' },
-    { q: '如何供奉此佛牌？', a: '每件佛牌均附泰/英/中三语供奉指南，包括适当的咒语和基本仪式。' },
+    { q: '可以作为礼物寄送吗？', a: '当然可以。可根据要求提供礼品包装和个性化卡片。' },
+    { q: '如何供奉此佛牌？', a: '一般做法是点香，供奉鲜花或清水，集中意念并念诵咒语3遍或9遍。' },
     { q: '如何联系我们？', a: contactLinks },
   ],
 };

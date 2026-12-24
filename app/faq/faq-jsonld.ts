@@ -107,7 +107,7 @@ export const faqJsonLd = {
       name: 'How do I venerate a Thai amulet?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Each amulet ships with a trilingual (Thai/English/Chinese) veneration guide including the appropriate mantra (Katha), offering suggestions, and basic ceremony. Generally, light incense, offer flowers or water, and recite the mantra 3 or 9 times while focusing your intention.',
+        text: 'Generally, light incense, offer flowers or water, and recite the mantra (Katha) 3 or 9 times while focusing your intention.',
       },
     },
     // ── Returns & Trust ──────────────────────────────────────────────────
@@ -124,7 +124,7 @@ export const faqJsonLd = {
       name: 'Can I send an amulet as a gift?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Absolutely. Every amulet ships in a beautiful wooden gift box. Personalized cards and gift wrapping are available — just add a note at checkout.',
+        text: 'Absolutely. Personalized cards and gift wrapping are available — just add a note at checkout.',
       },
     },
     // ── Contact ──────────────────────────────────────────────────────────
