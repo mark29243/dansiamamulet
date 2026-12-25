@@ -116,7 +116,7 @@ export const faqJsonLd = {
       name: "Can I return an amulet?",
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes, within 7 days of delivery. The amulet must be in original condition with its packaging intact. Contact us at dansiamamulets2@gmail.com to initiate a return.',
+        text: 'Yes. A genuine amulet can be returned within 7 days of delivery, in original condition with its packaging intact. An amulet proven to be inauthentic can be returned at any time, with no time limit. Contact us at dansiamamulets2@gmail.com to initiate a return.',
       },
     },
     {
@@ -124,7 +124,7 @@ export const faqJsonLd = {
       name: 'Can I send an amulet as a gift?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Absolutely. Personalized cards and gift wrapping are available — just add a note at checkout.',
+        text: 'Absolutely. Personalized cards are available — just add a note at checkout.',
       },
     },
     // ── Contact ──────────────────────────────────────────────────────────
