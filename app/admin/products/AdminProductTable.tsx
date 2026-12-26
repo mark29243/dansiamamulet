@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatPrice } from '@/lib/utils';
@@ -21,6 +21,10 @@ const SHOPEE_ROW_4 = ['กรอกรหัสหมวดหมู่สิน
 
 export default function AdminProductTable({ products }: { products: any[] }) {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  // `products` is only the page on screen, while ticks carry over between pages.
+  // Keep every product seen so far so the export can include ticks from other pages.
+  const seenProducts = useRef(new Map<number, any>());
+  products.forEach(p => seenProducts.current.set(p.id, p));
   const [customPrices, setCustomPrices] = useState<Record<number, string>>({});
   const [markupInput, setMarkupInput] = useState('');
   const [showExportOptions, setShowExportOptions] = useState(false);
@@ -45,11 +49,12 @@ export default function AdminProductTable({ products }: { products: any[] }) {
   }
 
   function toggleAll(e: React.ChangeEvent<HTMLInputElement>) {
-    if (e.target.checked) {
-      setSelectedIds(new Set(products.map(p => p.id)));
-    } else {
-      setSelectedIds(new Set());
+    const next = new Set(selectedIds);
+    for (const p of products) {
+      if (e.target.checked) next.add(p.id);
+      else next.delete(p.id);
     }
+    setSelectedIds(next);
   }
 
   function toggleRow(id: number) {
@@ -81,9 +86,15 @@ export default function AdminProductTable({ products }: { products: any[] }) {
   }
 
   async function exportShopeeAndSaveName() {
-    if (selectedIds.size === 0) return;
+    const selectedProds = Array.from(selectedIds)
+      .map(id => seenProducts.current.get(id))
+      .filter(Boolean)
+      .sort((a, b) => b.id - a.id);
+    if (selectedProds.length === 0 || selectedProds.length !== selectedIds.size) {
+      toast('ยังไม่ได้โหลดไฟล์: ไม่พบข้อมูลสินค้าที่ติ๊กไว้ครบทุกชิ้น กรุณารีเฟรชแล้วติ๊กใหม่', 'error');
+      return;
+    }
     setIsExporting(true);
-    const selectedProds = products.filter(p => selectedIds.has(p.id));
     
     if (exportName.trim()) {
       try {
@@ -205,7 +216,9 @@ export default function AdminProductTable({ products }: { products: any[] }) {
       const fileName = `shopee_export_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, fileName);
       
-      toast('ดาวน์โหลดไฟล์ Excel สำหรับ Shopee เรียบร้อยแล้ว', 'success');
+      toast(`ดาวน์โหลดไฟล์ Excel สำหรับ Shopee เรียบร้อยแล้ว (${rows.length} รายการ)`, 'success');
+      // Clear the ticks so the next file does not list these products again.
+      setSelectedIds(new Set());
     } catch (error) {
       console.error('Error generating Shopee export:', error);
       toast('เกิดข้อผิดพลาดในการสร้างไฟล์ Excel', 'error');
@@ -219,7 +232,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
     <>
       {selectedIds.size > 0 && (
         <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'var(--cream-light)', padding: '12px 16px', borderRadius: 'var(--radius)', border: '1px solid var(--gold)' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-dark)' }}>เลือกไว้ {selectedIds.size} รายการ</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-dark)' }}>เลือกไว้ {selectedIds.size} รายการ (รวมทุกหน้า)</span>
           {showExportOptions ? (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', flexBasis: '100%' }}>
@@ -284,7 +297,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
             <thead>
               <tr style={{ background: 'var(--cream-dark)', textAlign: 'left' }}>
                 <Th style={{ width: 40, textAlign: 'center' }}>
-                  <input type="checkbox" checked={selectedIds.size === products.length && products.length > 0} onChange={toggleAll} style={{ cursor: 'pointer' }} />
+                  <input type="checkbox" checked={products.length > 0 && products.every(p => selectedIds.has(p.id))} onChange={toggleAll} style={{ cursor: 'pointer' }} />
                 </Th>
                 <Th>&nbsp;</Th>
                 <Th>Name</Th>
