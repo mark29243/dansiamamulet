@@ -8,6 +8,9 @@ import StockEditor from './StockEditor';
 import PublishButton from './PublishButton';
 import { useToast } from '@/components/ToastProvider';
 import * as XLSX from 'xlsx';
+import { applyMarkup, parseMarkupPercent, toShopeeImageUrl } from '@/lib/shopee-export';
+
+const MARKUP_PRESETS = [10, 15, 20, 25, 30];
 
 const SHOPEE_ROW_1 = ['หมวดหมู่สินค้า', 'ชื่อสินค้า', 'รายละเอียดสินค้า', 'จำนวนสินค้าสูงสุดที่ซื้อได้', 'จำนวนสินค้าสูงสุดที่ซื้อได้ - เวลาเริ่มต้น', 'จำนวนสินค้าสูงสุดที่ซื้อได้ - ระยะเวลา (วัน)', 'จำนวนสินค้าสูงสุดที่ซื้อได้ - วันที่สิ้นสุด', 'จำนวนการซื้อขั้นต่ำ', 'Parent SKU', 'เลขอ้างอิงตัวเลือกสินค้า', 'ชื่อตัวเลือก 1', 'ตัวเลือก 1', 'ภาพตัวเลือก', 'ชื่อตัวเลือก 2', 'ตัวเลือก 2', 'ราคา', 'คลังสินค้า', 'เลข SKU', 'แบบฟอร์มตารางขนาดสินค้า', 'รูปภาพตารางขนาดสินค้า', 'GTIN', 'ภาพปก', 'รูปภาพ 1', 'รูปภาพ 2', 'รูปภาพ 3', 'รูปภาพ 4', 'รูปภาพ 5', 'รูปภาพ 6', 'รูปภาพ 7', 'รูปภาพ 8', 'น้ำหนัก', 'ความยาว', 'ความกว้าง', 'ความสูง', 'Standard Delivery - ส่งธรรมดาในประเทศ', 'Express Delivery - ส่งด่วน', 'ระยะเวลาเตรียมพัสดุสำหรับสินค้าพรีออเดอร์', 'เหตุผล'];
 const SHOPEE_ROW_2 = ['ตัวเลือกเสริม', 'จำเป็นต้องกรอก', 'จำเป็นต้องกรอก', 'ตัวเลือกเสริม', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'จำเป็นต้องกรอก', 'เงื่อนไขบังคับที่ต้องเลือก', 'ตัวเลือกเสริม', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'ตัวเลือกเสริม', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'เงื่อนไขบังคับที่ต้องเลือก', 'ตัวเลือกเสริม', ''];
@@ -19,6 +22,7 @@ const SHOPEE_ROW_4 = ['กรอกรหัสหมวดหมู่สิน
 export default function AdminProductTable({ products }: { products: any[] }) {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [customPrices, setCustomPrices] = useState<Record<number, string>>({});
+  const [markupInput, setMarkupInput] = useState('');
   const [showExportOptions, setShowExportOptions] = useState(false);
   const [editingLocationId, setEditingLocationId] = useState<number | null>(null);
   const [editingLocationValue, setEditingLocationValue] = useState('');
@@ -29,6 +33,15 @@ export default function AdminProductTable({ products }: { products: any[] }) {
 
   function handlePriceChange(id: number, value: string) {
     setCustomPrices(prev => ({ ...prev, [id]: value }));
+  }
+
+  const markupPercent = parseMarkupPercent(markupInput);
+
+  /** Shopee price in baht: the price typed for this product wins, otherwise web price + markup. */
+  function shopeePrice(p: any): number {
+    const typed = Number.parseFloat(customPrices[p.id] ?? '');
+    if (Number.isFinite(typed) && typed >= 0) return typed;
+    return applyMarkup((p.sale_price ?? p.price ?? 0) / 100, markupPercent);
   }
 
   function toggleAll(e: React.ChangeEvent<HTMLInputElement>) {
@@ -162,11 +175,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
         row[1] = shopeeName;
         
         row[2] = p.description_th || p.description || shopeeName;
-        const basePrice = (p.sale_price ?? p.price ?? 0) / 100;
-        const rawCustom = customPrices[p.id];
-        const parsedCustom = rawCustom !== undefined && rawCustom.trim() !== '' ? Number.parseFloat(rawCustom) : NaN;
-        const finalPrice = Number.isFinite(parsedCustom) && parsedCustom >= 0 ? parsedCustom : basePrice;
-        row[15] = finalPrice.toString();
+        row[15] = shopeePrice(p).toString();
         row[16] = (p.stock || 0).toString();
         
         // SKU must not exceed 100 chars
@@ -174,10 +183,10 @@ export default function AdminProductTable({ products }: { products: any[] }) {
         if (sku.length > 100) sku = sku.substring(0, 100);
         row[17] = sku;
         
-        if (p.images && p.images.length > 0) row[21] = p.images[0];
+        if (p.images && p.images.length > 0) row[21] = toShopeeImageUrl(p.images[0]);
         for (let i = 1; i <= 8; i++) {
           if (p.images && p.images.length > i) {
-            row[21 + i] = p.images[i];
+            row[21 + i] = toShopeeImageUrl(p.images[i]);
           }
         }
 
@@ -209,10 +218,36 @@ export default function AdminProductTable({ products }: { products: any[] }) {
   return (
     <>
       {selectedIds.size > 0 && (
-        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--cream-light)', padding: '12px 16px', borderRadius: 'var(--radius)', border: '1px solid var(--gold)' }}>
+        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'var(--cream-light)', padding: '12px 16px', borderRadius: 'var(--radius)', border: '1px solid var(--gold)' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-dark)' }}>เลือกไว้ {selectedIds.size} รายการ</span>
           {showExportOptions ? (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', flexBasis: '100%' }}>
+                <span style={{ fontSize: 12 }}>บวกราคา Shopee</span>
+                {MARKUP_PRESETS.map(n => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={markupPercent === n}
+                    onClick={() => setMarkupInput(markupPercent === n ? '' : String(n))}
+                    style={{ padding: '4px 10px', fontSize: 12, borderRadius: 4, cursor: 'pointer', border: '1px solid var(--gold)', background: markupPercent === n ? 'var(--gold-dark)' : 'transparent', color: markupPercent === n ? '#fff' : 'var(--gold-dark)' }}
+                  >
+                    +{n}%
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  aria-label="เปอร์เซ็นต์ที่จะบวก"
+                  placeholder="0"
+                  value={markupInput}
+                  onChange={e => setMarkupInput(e.target.value)}
+                  style={{ width: 64, padding: '4px 8px', fontSize: 12, borderRadius: 4, border: '1px solid var(--cream-dark)' }}
+                />
+                <span style={{ fontSize: 12 }}>%</span>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>เฉพาะในไฟล์ ราคาเว็บไม่เปลี่ยน · ช่องที่พิมพ์ราคาเองจะใช้ราคานั้น</span>
+              </div>
               <input 
                 type="text" 
                 placeholder="ชื่อคนลง (จะไปโผล่หน้าเช็คสต็อก)" 
@@ -324,7 +359,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
                       <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Shopee: ฿</span>
                       <input 
                         type="number" 
-                        placeholder={((p.sale_price ?? p.price ?? 0) / 100).toString()}
+                        placeholder={applyMarkup((p.sale_price ?? p.price ?? 0) / 100, selectedIds.has(p.id) ? markupPercent : 0).toString()}
                         value={customPrices[p.id] || ''}
                         onChange={(e) => handlePriceChange(p.id, e.target.value)}
                         style={{ width: 60, padding: '2px 4px', fontSize: 12, border: '1px solid var(--cream-dark)', borderRadius: 2, outline: 'none' }}

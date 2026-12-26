@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
 import * as XLSX from 'xlsx';
+import { toShopeeImageUrl } from '@/lib/shopee-export';
 
 export default function JuneStockClient({ initialProducts, isStaffRoute = false }: { initialProducts: any[], isStaffRoute?: boolean }) {
   const [products, setProducts] = useState(initialProducts);
@@ -290,9 +291,9 @@ export default function JuneStockClient({ initialProducts, isStaffRoute = false 
         if (sku.length > 100) sku = sku.substring(0, 100);
         row[17] = sku;
         
-        if (p.images && p.images.length > 0) row[21] = p.images[0];
+        if (p.images && p.images.length > 0) row[21] = toShopeeImageUrl(p.images[0]);
         for (let i = 1; i <= 8; i++) {
-          if (p.images && p.images.length > i) row[21 + i] = p.images[i];
+          if (p.images && p.images.length > i) row[21 + i] = toShopeeImageUrl(p.images[i]);
         }
 
         row[30] = '0.30'; row[31] = '16'; row[32] = '10'; row[33] = '7'; row[34] = 'เปิด';
