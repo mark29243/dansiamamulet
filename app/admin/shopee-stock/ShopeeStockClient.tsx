@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
 import * as XLSX from 'xlsx';
-import { toShopeeImageUrl } from '@/lib/shopee-export';
+import { toShopeeDescription, toShopeeImageUrl } from '@/lib/shopee-export';
 
 export default function ShopeeStockClient({ initialProducts, isStaffRoute = false }: { initialProducts: any[], isStaffRoute?: boolean }) {
   const [products, setProducts] = useState(initialProducts);
@@ -287,7 +287,7 @@ export default function ShopeeStockClient({ initialProducts, isStaffRoute = fals
         else if (shopeeName.length < 20) shopeeName = shopeeName + ' (แท้ 100% พร้อมส่ง)';
         row[1] = shopeeName;
         
-        row[2] = p.description_th || p.description || shopeeName;
+        row[2] = toShopeeDescription(p.description_th || p.description || shopeeName);
         row[15] = (p.price || 0).toString();
         row[16] = (p.stock || 0).toString();
         

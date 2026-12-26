@@ -8,7 +8,7 @@ import StockEditor from './StockEditor';
 import PublishButton from './PublishButton';
 import { useToast } from '@/components/ToastProvider';
 import * as XLSX from 'xlsx';
-import { applyMarkup, parseMarkupPercent, toShopeeImageUrl } from '@/lib/shopee-export';
+import { applyMarkup, parseMarkupPercent, toShopeeDescription, toShopeeImageUrl } from '@/lib/shopee-export';
 
 const MARKUP_PRESETS = [10, 15, 20, 25, 30];
 
@@ -174,7 +174,7 @@ export default function AdminProductTable({ products }: { products: any[] }) {
         }
         row[1] = shopeeName;
         
-        row[2] = p.description_th || p.description || shopeeName;
+        row[2] = toShopeeDescription(p.description_th || p.description || shopeeName);
         row[15] = shopeePrice(p).toString();
         row[16] = (p.stock || 0).toString();
         
